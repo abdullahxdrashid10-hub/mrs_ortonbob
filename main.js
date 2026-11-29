@@ -29,8 +29,9 @@ import { MEMORIES } from "./memories.js";
 import { FACE } from "./face_shape.js";
 
 // --- User-Editable Constants ------------------------------------------------
-const HER_NAME = "";
-const FINALE_MESSAGE = "";
+const HER_NAME = "Zuha Khalid";
+const FINALE_MESSAGE =
+  "Happy Birthday, Zuha. Every single star in this sky is a moment with you that I never want to forget.\n\nThank you for your laugh, your warmth, and for turning ordinary days into my favorite memories.\n\nNo matter where life takes us—together forever. ♡";
 const AMBIENT_AUDIO_URL = null; // Set to "./audio/ambient.mp3" if you add a file
 
 const STORAGE_KEY = "coi_opened_v1";
@@ -173,6 +174,30 @@ function createAudioEngine() {
     overtone.stop(now + 1.5);
   }
 
+  function playMilestoneChord() {
+    if (isMuted) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx || !masterGain) return;
+
+    const notes = [392.0, 493.88, 587.33, 783.99]; // G4, B4, D5, G5 warm harp chord
+    notes.forEach((freq, idx) => {
+      const start = audioCtx.currentTime + idx * 0.11;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.08, start + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.9);
+
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 2.0);
+    });
+  }
+
   function toggleMute() {
     isMuted = !isMuted;
     if (masterGain && ctx) {
@@ -187,6 +212,7 @@ function createAudioEngine() {
   return {
     startAmbient,
     playChime,
+    playMilestoneChord,
     toggleMute,
     get muted() {
       return isMuted;
@@ -755,6 +781,97 @@ function createThreeScene(container) {
   const roseObj = createSculptedRose();
   scene.add(roseObj.group);
 
+  // --- Rising Golden Fireflies (Finale Rose Pollen) ------------------------
+  const fireflyCount = 42;
+  const fireflyPos = new Float32Array(fireflyCount * 3);
+  const fireflySeed = new Float32Array(fireflyCount);
+  for (let i = 0; i < fireflyCount; i++) {
+    fireflyPos[i * 3] = (Math.random() - 0.5) * 14;
+    fireflyPos[i * 3 + 1] = (Math.random() - 0.5) * 10;
+    fireflyPos[i * 3 + 2] = (Math.random() - 0.5) * 6;
+    fireflySeed[i] = Math.random();
+  }
+  const fireflyGeo = new THREE.BufferGeometry();
+  fireflyGeo.setAttribute("position", new THREE.BufferAttribute(fireflyPos, 3));
+  fireflyGeo.setAttribute("aSeed", new THREE.BufferAttribute(fireflySeed, 1));
+  const fireflyMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uPixelRatio: { value: initialPixelRatio },
+      uTime: { value: 0.0 },
+      uActive: { value: 0.0 },
+    },
+    vertexShader: `
+      attribute float aSeed;
+      varying float vAlpha;
+      uniform float uPixelRatio;
+      uniform float uTime;
+      uniform float uActive;
+      void main() {
+        float loop = fract(uTime * 0.14 + aSeed);
+        vec3 p = position;
+        p.y += loop * 9.0 - 2.0;
+        p.x += sin(uTime * 0.9 + aSeed * 12.0) * 0.8;
+        vAlpha = sin(loop * 3.14159) * uActive * 0.85;
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = (2.6 + aSeed * 2.4) * uPixelRatio * (34.0 / -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        float d = distance(gl_PointCoord, vec2(0.5));
+        if (d > 0.5) discard;
+        float glow = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(1.0, 0.86, 0.52, glow * vAlpha);
+      }
+    `,
+  });
+  const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+  scene.add(fireflies);
+
+  // --- Tap Ripple Ring Sprite ----------------------------------------------
+  const ringCanvas = document.createElement("canvas");
+  ringCanvas.width = 128;
+  ringCanvas.height = 128;
+  const rCtx = ringCanvas.getContext("2d");
+  rCtx.strokeStyle = "rgba(255, 224, 150, 0.95)";
+  rCtx.lineWidth = 5;
+  rCtx.beginPath();
+  rCtx.arc(64, 64, 46, 0, Math.PI * 2);
+  rCtx.stroke();
+  const ringTex = new THREE.CanvasTexture(ringCanvas);
+  const tapRipples = [];
+
+  function spawnTapRipple(pos) {
+    if (REDUCED_MOTION) return;
+    const mat = new THREE.SpriteMaterial({
+      map: ringTex,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.copy(pos);
+    sprite.scale.set(1.2, 1.2, 1);
+    scene.add(sprite);
+    tapRipples.push({ sprite, mat, life: 0, maxLife: 0.55 });
+  }
+
+  // --- Orbiting Halo Positions for 36 Memory Stars in Finale ---------------
+  const haloPositions = starPositions.map((_, idx) => {
+    const angle = (idx / starPositions.length) * Math.PI * 2;
+    return new THREE.Vector3(
+      Math.cos(angle) * 9.8,
+      Math.sin(angle) * 6.8 + 1.8,
+      Math.sin(angle * 2) * 1.4 - 0.5
+    );
+  });
+
   // --- Shooting Stars Group (for Finale) -----------------------------------
   const shootingStars = [];
 
@@ -814,6 +931,10 @@ function createThreeScene(container) {
     bokehMat,
     linesMat,
     roseObj,
+    fireflyMat,
+    tapRipples,
+    spawnTapRipple,
+    haloPositions,
     dustPositions,
     dustBaseBrightness,
     dustBoosts,
@@ -1044,6 +1165,10 @@ function init() {
     gfx.roseObj.group.visible = false;
     gfx.roseObj.group.scale.setScalar(0.001);
     gfx.roseObj.petalMat.uniforms.uOpacity.value = 0;
+    gfx.fireflyMat.uniforms.uActive.value = 0;
+    gfx.memoryStars.forEach((sprite, idx) => {
+      sprite.position.copy(gfx.starPositions[idx]);
+    });
   }
 
   // Initialize persisted state
@@ -1146,9 +1271,11 @@ function init() {
       boostNearbyDust(index);
       if (openedSet.size === 12 || openedSet.size === 24 || openedSet.size === MEMORIES.length) {
         triggerMilestoneWave();
+        audio.playMilestoneChord();
       }
     }
 
+    gfx.spawnTapRipple(gfx.starPositions[index]);
     audio.playChime(index);
 
     // Frontal focus position facing the star
@@ -1289,6 +1416,7 @@ function init() {
         }
         setTimeout(() => {
           roseMorphTarget = 1.0;
+          audio.playMilestoneChord();
         }, 1600);
       }
 
@@ -1312,6 +1440,7 @@ function init() {
         return p;
       });
 
+      const cardDelay = REDUCED_MOTION ? 700 : 3800;
       setTimeout(() => {
         finaleOverlay.hidden = false;
         requestAnimationFrame(() => finaleOverlay.classList.add("is-visible"));
@@ -1324,7 +1453,7 @@ function init() {
           () => replayBtn.classList.add("is-visible"),
           400 + pEls.length * stepMs
         );
-      }, 900);
+      }, cardDelay);
     });
   }
 
@@ -1457,6 +1586,7 @@ function init() {
     gfx.dustMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
     gfx.bokehMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
     gfx.linesMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
+    gfx.fireflyMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
 
     // Milestone shockwave progression
     if (waveProgress >= 0) {
@@ -1470,11 +1600,12 @@ function init() {
       gfx.dustMat.uniforms.uWaveStrength.value = waveStrength;
     }
 
-    // Smooth GPU morph from face dust to Heart + "I LOVE U" & bloom 3D Rose
+    // Smooth GPU morph from face dust to Heart + "I LOVE U" & bloom 3D Rose + Star Halo
     if (roseMorph < roseMorphTarget) {
       roseMorph = Math.min(roseMorphTarget, roseMorph + dt / 2.8);
       const easedMorph = easeInOutCubic(roseMorph);
       gfx.dustMat.uniforms.uMorph.value = easedMorph;
+      gfx.fireflyMat.uniforms.uActive.value = easedMorph;
 
       if (!gfx.roseObj.group.visible && easedMorph > 0.02) {
         gfx.roseObj.group.visible = true;
@@ -1483,8 +1614,37 @@ function init() {
       gfx.roseObj.group.scale.setScalar(roseScale);
       gfx.roseObj.petalMat.uniforms.uOpacity.value = easedMorph;
     }
+    if (roseMorph > 0 && !REDUCED_MOTION) {
+      const easedMorph = easeInOutCubic(roseMorph);
+      const orbitOffset = timeSec * 0.14;
+      gfx.memoryStars.forEach((sprite, idx) => {
+        const basePos = gfx.starPositions[idx];
+        const angle = (idx / gfx.memoryStars.length) * Math.PI * 2 + orbitOffset * easedMorph;
+        const haloPos = new THREE.Vector3(
+          Math.cos(angle) * 9.8,
+          Math.sin(angle) * 6.8 + 1.8,
+          Math.sin(angle * 2) * 1.4 - 0.5
+        );
+        sprite.position.lerpVectors(basePos, haloPos, easedMorph);
+      });
+    }
     if (gfx.roseObj.group.visible && !REDUCED_MOTION) {
       gfx.roseObj.group.rotation.y = Math.sin(timeSec * 0.35) * 0.22;
+    }
+
+    // Update tap ripple rings
+    for (let i = gfx.tapRipples.length - 1; i >= 0; i--) {
+      const r = gfx.tapRipples[i];
+      r.life += dt;
+      const p = Math.min(1, r.life / r.maxLife);
+      const sc = 1.2 + p * 3.6;
+      r.sprite.scale.set(sc, sc, 1);
+      r.mat.opacity = (1 - p) * 0.85;
+      if (r.life >= r.maxLife) {
+        gfx.scene.remove(r.sprite);
+        r.mat.dispose();
+        gfx.tapRipples.splice(i, 1);
+      }
     }
 
     // Subtle mobile tilt parallax
