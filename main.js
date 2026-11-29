@@ -226,6 +226,34 @@ function toSceneVec(x, y, z) {
   );
 }
 
+// Smooth parametric 3D rose surface for the finale GPU morph
+function generateRoseTargets(count) {
+  const targets = new Float32Array(count * 3);
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+  for (let i = 0; i < count; i++) {
+    const u = (i + 0.5) / count;
+    const theta = i * goldenAngle;
+    const petalWave = 0.72 + 0.28 * Math.sin(theta * 5.0 + u * 4.0);
+    const radius = Math.pow(u, 0.56) * 7.8 * petalWave;
+    const cupHeight = Math.pow(u, 0.9) * 5.2 - 2.6 + Math.cos(theta * 5.0) * 0.45 * u;
+
+    // Tilt rose slightly toward the frontal camera so petals read clearly
+    const x = radius * Math.cos(theta);
+    const yRaw = cupHeight;
+    const zRaw = radius * Math.sin(theta);
+
+    const tilt = 0.52;
+    const y = yRaw * Math.cos(tilt) - zRaw * Math.sin(tilt);
+    const z = yRaw * Math.sin(tilt) + zRaw * Math.cos(tilt);
+
+    targets[i * 3] = x;
+    targets[i * 3 + 1] = y;
+    targets[i * 3 + 2] = z;
+  }
+  return targets;
+}
+
 // ============================================================================
 // 4. PROCEDURAL TEXTURES
 // ============================================================================
@@ -364,8 +392,11 @@ function createThreeScene(container) {
     dustSizes[i] = 1.6 + b * 3.4;
   }
 
+  const dustTargets = generateRoseTargets(dustCount);
+
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+  dustGeo.setAttribute("aTarget", new THREE.BufferAttribute(dustTargets, 3));
   dustGeo.setAttribute("aSize", new THREE.BufferAttribute(dustSizes, 1));
   dustGeo.setAttribute(
     "aAlpha",
@@ -380,35 +411,117 @@ function createThreeScene(container) {
     uniforms: {
       uPixelRatio: { value: initialPixelRatio },
       uGlobalBoost: { value: 0.0 },
+      uMorph: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uWaveProgress: { value: -1.0 },
+      uWaveStrength: { value: 0.0 },
       uColor: { value: new THREE.Color(0xaecbff) },
+      uRoseColor: { value: new THREE.Color(0xffb7c5) },
     },
     vertexShader: `
+      attribute vec3 aTarget;
       attribute float aSize;
       attribute float aAlpha;
       varying float vAlpha;
+      varying float vWave;
       uniform float uPixelRatio;
       uniform float uGlobalBoost;
+      uniform float uMorph;
+      uniform float uTime;
+      uniform float uWaveProgress;
+      uniform float uWaveStrength;
       void main() {
-        vAlpha = clamp(aAlpha + uGlobalBoost * 0.48, 0.0, 1.0);
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = aSize * uPixelRatio * (38.0 / -mvPosition.z);
+        vec3 pos = mix(position, aTarget, uMorph);
+        float breath = 1.0 + sin(uTime * 1.1) * 0.015;
+        pos *= breath;
+
+        float distNorm = length(position) / 14.0;
+        float wave = 0.0;
+        if (uWaveProgress >= 0.0) {
+          float diff = abs(distNorm - uWaveProgress);
+          wave = smoothstep(0.22, 0.0, diff) * uWaveStrength;
+        }
+        vWave = wave;
+        vAlpha = clamp(aAlpha + uGlobalBoost * 0.48 + wave * 0.65, 0.0, 1.0);
+
+        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+        gl_PointSize = (aSize + wave * 2.2) * uPixelRatio * (38.0 / -mvPosition.z);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
     fragmentShader: `
       varying float vAlpha;
+      varying float vWave;
       uniform vec3 uColor;
+      uniform vec3 uRoseColor;
+      uniform float uMorph;
       void main() {
         float d = distance(gl_PointCoord, vec2(0.5));
         if (d > 0.5) discard;
         float glow = smoothstep(0.5, 0.0, d);
-        gl_FragColor = vec4(uColor, glow * vAlpha);
+        vec3 baseCol = mix(uColor, uRoseColor, uMorph);
+        vec3 finalCol = mix(baseCol, vec3(1.0, 0.88, 0.62), clamp(vWave, 0.0, 1.0));
+        gl_FragColor = vec4(finalCol, glow * vAlpha);
       }
     `,
   });
 
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
+
+  // --- Orbital Foreground Bokeh Orbs (Cinema-lens depth) -------------------
+  const bokehCount = IS_MOBILE ? 22 : 34;
+  const bokehPos = new Float32Array(bokehCount * 3);
+  const bokehSize = new Float32Array(bokehCount);
+  const bokehPhase = new Float32Array(bokehCount);
+  for (let i = 0; i < bokehCount; i++) {
+    bokehPos[i * 3] = (Math.random() - 0.5) * 38;
+    bokehPos[i * 3 + 1] = (Math.random() - 0.5) * 32;
+    bokehPos[i * 3 + 2] = 6 + Math.random() * 18;
+    bokehSize[i] = 14 + Math.random() * 22;
+    bokehPhase[i] = Math.random() * Math.PI * 2;
+  }
+  const bokehGeo = new THREE.BufferGeometry();
+  bokehGeo.setAttribute("position", new THREE.BufferAttribute(bokehPos, 3));
+  bokehGeo.setAttribute("aSize", new THREE.BufferAttribute(bokehSize, 1));
+  bokehGeo.setAttribute("aPhase", new THREE.BufferAttribute(bokehPhase, 1));
+
+  const bokehMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uPixelRatio: { value: initialPixelRatio },
+      uTime: { value: 0.0 },
+    },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aPhase;
+      varying float vAlpha;
+      uniform float uPixelRatio;
+      uniform float uTime;
+      void main() {
+        vec3 p = position;
+        p.x += sin(uTime * 0.18 + aPhase) * 1.1;
+        p.y += cos(uTime * 0.14 + aPhase) * 0.9;
+        vAlpha = 0.05 + 0.04 * sin(uTime * 0.6 + aPhase);
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = aSize * uPixelRatio * (24.0 / -mvPosition.z);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        float d = distance(gl_PointCoord, vec2(0.5));
+        if (d > 0.5) discard;
+        float soft = smoothstep(0.5, 0.08, d);
+        gl_FragColor = vec4(0.96, 0.84, 0.62, soft * vAlpha);
+      }
+    `,
+  });
+  const bokehPoints = new THREE.Points(bokehGeo, bokehMat);
+  scene.add(bokehPoints);
 
   // --- FACE.features (Small Dim Star Sprites) ------------------------------
   const glowTex = createGlowTexture();
@@ -483,15 +596,42 @@ function createThreeScene(container) {
   }
 
   const linesGeo = new THREE.BufferGeometry();
+  const lineAlong = new Float32Array(segCount * 2);
+  for (let i = 0; i < segCount; i++) {
+    lineAlong[i * 2] = 0.0;
+    lineAlong[i * 2 + 1] = 1.0;
+  }
   linesGeo.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
   linesGeo.setAttribute("color", new THREE.BufferAttribute(lineColors, 3));
+  linesGeo.setAttribute("aAlong", new THREE.BufferAttribute(lineAlong, 1));
 
-  const linesMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
+  const linesMat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 1.0,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0.0 },
+    },
+    vertexShader: `
+      attribute vec3 color;
+      attribute float aAlong;
+      varying vec3 vColor;
+      varying float vAlong;
+      void main() {
+        vColor = color;
+        vAlong = aAlong;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAlong;
+      uniform float uTime;
+      void main() {
+        float shimmer = 0.82 + 0.18 * sin(uTime * 2.4 - vAlong * 6.28318);
+        gl_FragColor = vec4(vColor * shimmer, 1.0);
+      }
+    `,
   });
 
   const faceLines = new THREE.LineSegments(linesGeo, linesMat);
@@ -553,6 +693,8 @@ function createThreeScene(container) {
     starLayers,
     dustGeo,
     dustMat,
+    bokehMat,
+    linesMat,
     dustPositions,
     dustBaseBrightness,
     dustBoosts,
@@ -625,6 +767,7 @@ function init() {
   const openingOverlay = document.getElementById("opening-overlay");
   const openingLines = Array.from(document.querySelectorAll(".opening-line"));
   const openBtn = document.getElementById("open-btn");
+  const openingSpotify = document.getElementById("opening-spotify");
   const hud = document.getElementById("hud");
   const muteBtn = document.getElementById("mute-btn");
   const muteIconOn = muteBtn.querySelector(".mute-icon--on");
@@ -657,6 +800,26 @@ function init() {
   let pulseAllBoost = 0;
   let finaleGlow = 0;
   let finaleGlowTarget = 0;
+  let roseMorph = 0;
+  let roseMorphTarget = 0;
+  let waveProgress = -1;
+  let waveStrength = 0;
+  let tiltX = 0;
+  let tiltY = 0;
+
+  if (!REDUCED_MOTION && window.DeviceOrientationEvent) {
+    window.addEventListener("deviceorientation", (e) => {
+      if (e.gamma == null || e.beta == null) return;
+      tiltX = Math.max(-1, Math.min(1, e.gamma / 35)) * 0.85;
+      tiltY = Math.max(-1, Math.min(1, (e.beta - 45) / 35)) * 0.65;
+    });
+  }
+
+  function triggerMilestoneWave() {
+    if (REDUCED_MOTION) return;
+    waveProgress = 0;
+    waveStrength = 1.0;
+  }
 
   // Frontal camera overview (scaled to fit 390px portrait with margin)
   const overviewDistance = IS_MOBILE ? 44 : 32;
@@ -751,7 +914,14 @@ function init() {
     alphaAttr.needsUpdate = true;
     finaleGlow = 0;
     finaleGlowTarget = 0;
+    roseMorph = 0;
+    roseMorphTarget = 0;
+    waveProgress = -1;
+    waveStrength = 0;
     gfx.dustMat.uniforms.uGlobalBoost.value = 0;
+    gfx.dustMat.uniforms.uMorph.value = 0;
+    gfx.dustMat.uniforms.uWaveProgress.value = -1;
+    gfx.dustMat.uniforms.uWaveStrength.value = 0;
   }
 
   // Initialize persisted state
@@ -772,8 +942,12 @@ function init() {
       setTimeout(() => el.classList.add("is-visible"), REDUCED_MOTION ? 100 : 500 + i * 1100);
     });
     openBtn.classList.remove("is-visible");
+    if (openingSpotify) openingSpotify.classList.remove("is-visible");
     setTimeout(
-      () => openBtn.classList.add("is-visible"),
+      () => {
+        openBtn.classList.add("is-visible");
+        if (openingSpotify) openingSpotify.classList.add("is-visible");
+      },
       REDUCED_MOTION ? 200 : 500 + openingLines.length * 1100
     );
   }
@@ -848,6 +1022,9 @@ function init() {
     if (!wasAlreadyOpened) {
       syncLineTargets();
       boostNearbyDust(index);
+      if (openedSet.size === 12 || openedSet.size === 24 || openedSet.size === MEMORIES.length) {
+        triggerMilestoneWave();
+      }
     }
 
     audio.playChime(index);
@@ -977,16 +1154,20 @@ function init() {
     appPhase = "finale";
     gfx.controls.enabled = false;
 
-    // Pull camera back to dead-center frontal, brighten lines & dust, pulse once
+    // Pull camera back to dead-center frontal, brighten lines & dust, pulse once, then morph into 3D rose
     startCameraTween(overviewPos, overviewTarget, 1100, () => {
       pulseAllBoost = 1.0;
       finaleGlowTarget = 1.0;
       gfx.lineTargets.fill(1.0);
+      triggerMilestoneWave();
 
       if (!REDUCED_MOTION) {
         for (let i = 0; i < 5; i++) {
           setTimeout(() => gfx.spawnShootingStar(), i * 450);
         }
+        setTimeout(() => {
+          roseMorphTarget = 1.0;
+        }, 1600);
       }
 
       finaleHeading.textContent = HER_NAME.trim()
@@ -1151,6 +1332,34 @@ function init() {
       pulseAllBoost = Math.max(0, pulseAllBoost - dt * 0.75);
     }
     const timeSec = now * 0.001;
+    gfx.dustMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
+    gfx.bokehMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
+    gfx.linesMat.uniforms.uTime.value = REDUCED_MOTION ? 0 : timeSec;
+
+    // Milestone shockwave progression
+    if (waveProgress >= 0) {
+      waveProgress += dt * 0.95;
+      waveStrength = Math.max(0, 1.0 - waveProgress / 1.45);
+      if (waveProgress >= 1.45) {
+        waveProgress = -1;
+        waveStrength = 0;
+      }
+      gfx.dustMat.uniforms.uWaveProgress.value = waveProgress;
+      gfx.dustMat.uniforms.uWaveStrength.value = waveStrength;
+    }
+
+    // Smooth GPU morph from face dust to blooming 3D rose
+    if (roseMorph < roseMorphTarget) {
+      roseMorph = Math.min(roseMorphTarget, roseMorph + dt / 2.8);
+      gfx.dustMat.uniforms.uMorph.value = easeInOutCubic(roseMorph);
+    }
+
+    // Subtle mobile tilt parallax
+    if (!tween && appPhase === "exploring" && !REDUCED_MOTION) {
+      gfx.controls.target.x += (tiltX - gfx.controls.target.x) * Math.min(1, dt * 3);
+      gfx.controls.target.y += (tiltY - gfx.controls.target.y) * Math.min(1, dt * 3);
+    }
+
     gfx.memoryStars.forEach((sprite, idx) => {
       const base = idx === activeStarIndex ? 2.2 : openedSet.has(idx) ? 1.75 : 1.45;
       const pulse = REDUCED_MOTION

@@ -409,6 +409,42 @@ body {
   transform: translateY(0);
 }
 
+.spotify-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 17, 34, 0.72);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  margin-top: 4px;
+  transition: opacity 0.9s ease, transform 0.9s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.spotify-pill:hover {
+  color: var(--gold);
+  border-color: rgba(246, 207, 125, 0.45);
+}
+
+.finale-spotify-wrap {
+  width: 100%;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--surface-border);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.finale-spotify-embed {
+  display: block;
+  border: 0;
+}
+
 .finale-replay-btn {
   opacity: 0;
   transition: opacity 0.8s ease, background-color 0.2s ease;
