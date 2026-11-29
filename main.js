@@ -7,13 +7,11 @@
  *     - Edit HER_NAME below (e.g., "Maya"). Leave "" for just "Happy Birthday".
  *     - Edit FINALE_MESSAGE below. Use blank lines (\n\n) to separate paragraphs;
  *       each paragraph fades in ~1.5 seconds apart during the finale.
- *     - Optional: To use a custom 3D constellation shape instead of the heart,
- *       set SHAPE_POINTS to an array of { x, y, z } normalized points (around -1..1).
  *
  *  2. ADD / EDIT MEMORIES:
- *     - Open `memories.js` and edit the `MEMORIES` array.
- *     - Each entry has `{ date, title, text, photo }`.
- *     - Place your photos in `/photos` (e.g., `./photos/01.jpg`) and update `photo`.
+ *     - Open `memories.js` and edit the `MEMORIES` array (36 entries matching
+ *       the 36 anchor stars in `face_shape.js`).
+ *     - Each entry has `{ date, title, text, photo }`. Empty `date` is hidden.
  *
  *  3. OPTIONAL AMBIENT MUSIC:
  *     - Drop an MP3 at `/audio/ambient.mp3` and set `AMBIENT_AUDIO_URL = "./audio/ambient.mp3"`.
@@ -28,16 +26,17 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { MEMORIES } from "./memories.js";
+import { FACE } from "./face_shape.js";
 
 // --- User-Editable Constants ------------------------------------------------
 const HER_NAME = "";
 const FINALE_MESSAGE = "";
-const SHAPE_POINTS = null; // null = 3D heart; or [{ x, y, z }, ...] normalized
 const AMBIENT_AUDIO_URL = null; // Set to "./audio/ambient.mp3" if you add a file
 
 const STORAGE_KEY = "coi_opened_v1";
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const IS_MOBILE = window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
+const FACE_SCALE = 12;
 
 // ============================================================================
 // 1. PERSISTENCE
@@ -80,7 +79,6 @@ function createAudioEngine() {
   let ambientSourceStarted = false;
   let isMuted = false;
 
-  // C major / A minor warm pentatonic frequencies (Hz)
   const PENTATONIC = [
     261.63, 293.66, 329.63, 392.0, 440.0,
     523.25, 587.33, 659.25, 783.99, 880.0,
@@ -116,7 +114,6 @@ function createAudioEngine() {
 
     if (!audioCtx || !masterGain) return;
 
-    // Gentle synthesized ambient pad (two detuned warm sines + soft low-pass)
     const filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 420;
@@ -128,7 +125,7 @@ function createAudioEngine() {
     filter.connect(padGain);
     padGain.connect(masterGain);
 
-    const freqs = [130.81, 196.0, 261.63, 329.63]; // C3, G3, C4, E4
+    const freqs = [130.81, 196.0, 261.63, 329.63];
     freqs.forEach((f, idx) => {
       const osc = audioCtx.createOscillator();
       osc.type = idx % 2 === 0 ? "sine" : "triangle";
@@ -197,64 +194,35 @@ function createAudioEngine() {
 }
 
 // ============================================================================
-// 3. STAR PLACEMENT (Swappable for SHAPE_POINTS or timeline-sorted order)
+// 3. FACE CONSTELLATION PLACEMENT & GEOMETRY HELPERS
 // ============================================================================
-function computeStarPositions(count, shapePoints = SHAPE_POINTS) {
-  if (count <= 0) return [];
-
-  // Custom normalized shape points provided by user
-  if (Array.isArray(shapePoints) && shapePoints.length >= count) {
-    const scale = 14;
-    const positions = [];
-    for (let i = 0; i < count; i++) {
-      const idx = Math.floor((i / count) * shapePoints.length);
-      const p = shapePoints[idx];
-      positions.push(new THREE.Vector3(p.x * scale, p.y * scale, (p.z || 0) * scale));
-    }
-    return positions;
+function computeFaceCenter() {
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const [x, y, z] of [...FACE.anchors, ...FACE.features]) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
   }
+  return {
+    x: (minX + maxX) * 0.5,
+    y: (minY + maxY) * 0.5,
+    z: (minZ + maxZ) * 0.5,
+  };
+}
 
-  // Parametric 3D heart curve, sampled densely and spaced evenly by arc length
-  const samples = 2400;
-  const rawPoints = [];
-  const cumLen = [0];
+const FACE_CENTER = computeFaceCenter();
 
-  for (let i = 0; i <= samples; i++) {
-    const t = (i / samples) * Math.PI * 2;
-    const x = 16 * Math.pow(Math.sin(t), 3);
-    const y =
-      13 * Math.cos(t) -
-      5 * Math.cos(2 * t) -
-      2 * Math.cos(3 * t) -
-      Math.cos(4 * t);
-    const z = Math.sin(t * 3) * 1.9;
-    const pt = new THREE.Vector3(x * 0.72, (y + 2.2) * 0.72, z);
-    rawPoints.push(pt);
-    if (i > 0) {
-      cumLen.push(cumLen[i - 1] + pt.distanceTo(rawPoints[i - 1]));
-    }
-  }
-
-  const totalLen = cumLen[cumLen.length - 1];
-  const positions = [];
-  let cursor = 0;
-
-  for (let k = 0; k < count; k++) {
-    const targetLen = (k / count) * totalLen;
-    while (cursor < cumLen.length - 2 && cumLen[cursor + 1] < targetLen) {
-      cursor++;
-    }
-    const segLen = cumLen[cursor + 1] - cumLen[cursor] || 1;
-    const alpha = (targetLen - cumLen[cursor]) / segLen;
-    const pt = new THREE.Vector3().lerpVectors(
-      rawPoints[cursor],
-      rawPoints[cursor + 1],
-      alpha
-    );
-    positions.push(pt);
-  }
-
-  return positions;
+function toSceneVec(x, y, z) {
+  return new THREE.Vector3(
+    (x - FACE_CENTER.x) * FACE_SCALE,
+    (y - FACE_CENTER.y) * FACE_SCALE,
+    (z - FACE_CENTER.z) * FACE_SCALE
+  );
 }
 
 // ============================================================================
@@ -310,7 +278,8 @@ function createThreeScene(container) {
     alpha: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const initialPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(initialPixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setClearColor(0x000000, 0);
   container.appendChild(renderer.domElement);
@@ -322,30 +291,34 @@ function createThreeScene(container) {
     0.1,
     400
   );
-  // Start far back for opening cinematic push
+  // Start frontal and far back for the opening push
   camera.position.set(0, 0, 96);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.enablePan = false;
+  controls.autoRotate = false; // Replaced by ±25° frontal sway
   controls.minDistance = 12;
-  controls.maxDistance = 70;
-  controls.autoRotate = !REDUCED_MOTION;
-  controls.autoRotateSpeed = 0.45;
-  controls.enabled = false; // Enabled after opening "Open" tap
+  controls.maxDistance = 64;
+  controls.minAzimuthAngle = -55 * (Math.PI / 180);
+  controls.maxAzimuthAngle = 55 * (Math.PI / 180);
+  controls.minPolarAngle = Math.PI / 2 - 0.35;
+  controls.maxPolarAngle = Math.PI / 2 + 0.35;
+  controls.enabled = false;
 
-  // --- 3-Layer Deep Starfield ----------------------------------------------
-  const totalParticles = IS_MOBILE ? 4000 : 8000;
+  // --- 3-Layer Deep Starfield (capped with FACE.dust budget) ---------------
+  const dustCount = FACE.dust.length;
+  const maxParticles = (IS_MOBILE ? 4000 : 8000) - dustCount;
   const layerConfigs = [
-    { ratio: 0.5, size: 0.75, color: 0xbcd4ff, opacity: 0.65, radius: [70, 170], speed: 0.006 },
-    { ratio: 0.35, size: 1.25, color: 0xe6e8ff, opacity: 0.78, radius: [45, 110], speed: -0.01 },
-    { ratio: 0.15, size: 1.9, color: 0xfff0d6, opacity: 0.88, radius: [28, 75], speed: 0.015 },
+    { ratio: 0.5, size: 0.75, color: 0xbcd4ff, opacity: 0.6, radius: [70, 170], speed: 0.005 },
+    { ratio: 0.35, size: 1.2, color: 0xe6e8ff, opacity: 0.72, radius: [45, 110], speed: -0.008 },
+    { ratio: 0.15, size: 1.8, color: 0xfff0d6, opacity: 0.82, radius: [28, 75], speed: 0.012 },
   ];
 
   const dotTex = createStarDotTexture();
   const starLayers = layerConfigs.map((cfg) => {
-    const count = Math.floor(totalParticles * cfg.ratio);
+    const count = Math.max(0, Math.floor(maxParticles * cfg.ratio));
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       const r = cfg.radius[0] + Math.random() * (cfg.radius[1] - cfg.radius[0]);
@@ -373,9 +346,88 @@ function createThreeScene(container) {
     return { points, geo, count, speed: cfg.speed };
   });
 
-  // --- Memory Stars (Glow Sprites) -----------------------------------------
+  // --- FACE.dust (THREE.Points with per-particle size & brightness) --------
+  const dustPositions = new Float32Array(dustCount * 3);
+  const dustBaseBrightness = new Float32Array(dustCount);
+  const dustBoosts = new Float32Array(dustCount);
+  const dustSizes = new Float32Array(dustCount);
+
+  for (let i = 0; i < dustCount; i++) {
+    const [dx, dy, dz, b] = FACE.dust[i];
+    const v = toSceneVec(dx, dy, dz);
+    dustPositions[i * 3] = v.x;
+    dustPositions[i * 3 + 1] = v.y;
+    dustPositions[i * 3 + 2] = v.z;
+    dustBaseBrightness[i] = 0.14 + b * 0.38;
+    dustBoosts[i] = 0;
+    dustSizes[i] = 1.6 + b * 3.4;
+  }
+
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+  dustGeo.setAttribute("aSize", new THREE.BufferAttribute(dustSizes, 1));
+  dustGeo.setAttribute(
+    "aAlpha",
+    new THREE.BufferAttribute(new Float32Array(dustBaseBrightness), 1)
+  );
+  dustGeo.setDrawRange(0, dustCount);
+
+  const dustMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uPixelRatio: { value: initialPixelRatio },
+      uGlobalBoost: { value: 0.0 },
+      uColor: { value: new THREE.Color(0xaecbff) },
+    },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aAlpha;
+      varying float vAlpha;
+      uniform float uPixelRatio;
+      uniform float uGlobalBoost;
+      void main() {
+        vAlpha = clamp(aAlpha + uGlobalBoost * 0.48, 0.0, 1.0);
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * uPixelRatio * (38.0 / -mvPosition.z);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      uniform vec3 uColor;
+      void main() {
+        float d = distance(gl_PointCoord, vec2(0.5));
+        if (d > 0.5) discard;
+        float glow = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(uColor, glow * vAlpha);
+      }
+    `,
+  });
+
+  const dustPoints = new THREE.Points(dustGeo, dustMat);
+  scene.add(dustPoints);
+
+  // --- FACE.features (Small Dim Star Sprites) ------------------------------
   const glowTex = createGlowTexture();
-  const starPositions = computeStarPositions(MEMORIES.length, SHAPE_POINTS);
+  FACE.features.forEach(([fx, fy, fz]) => {
+    const mat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xa9c8ff,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.copy(toSceneVec(fx, fy, fz));
+    sprite.scale.set(0.68, 0.68, 1);
+    scene.add(sprite);
+  });
+
+  // --- FACE.anchors (36 Memory Star Sprites) -------------------------------
+  const starPositions = FACE.anchors.map(([ax, ay, az]) => toSceneVec(ax, ay, az));
   const UNOPENED_COLOR = new THREE.Color(0xc7e0ff);
   const OPENED_COLOR = new THREE.Color(0xffd275);
   const HIGHLIGHT_COLOR = new THREE.Color(0xffffff);
@@ -385,21 +437,64 @@ function createThreeScene(container) {
       map: glowTex,
       color: UNOPENED_COLOR.clone(),
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(pos);
-    sprite.scale.set(1.9, 1.9, 1);
+    sprite.scale.set(1.55, 1.55, 1);
     sprite.userData = { index, phase: index * 0.7 };
     scene.add(sprite);
     return sprite;
   });
 
-  // --- Constellation Lines Group -------------------------------------------
-  const linesGroup = new THREE.Group();
-  scene.add(linesGroup);
+  // --- FACE.lines (Single THREE.LineSegments assigned to nearest anchor) ---
+  const segCount = FACE.lines.length;
+  const linePositions = new Float32Array(segCount * 6);
+  const lineColors = new Float32Array(segCount * 6); // Initially 0 (invisible)
+  const lineAnchors = new Int16Array(segCount);
+  const lineOpacities = new Float32Array(segCount);
+  const lineTargets = new Float32Array(segCount);
+
+  for (let i = 0; i < segCount; i++) {
+    const [pA, pB] = FACE.lines[i];
+    const vA = toSceneVec(pA[0], pA[1], pA[2]);
+    const vB = toSceneVec(pB[0], pB[1], pB[2]);
+    linePositions[i * 6] = vA.x;
+    linePositions[i * 6 + 1] = vA.y;
+    linePositions[i * 6 + 2] = vA.z;
+    linePositions[i * 6 + 3] = vB.x;
+    linePositions[i * 6 + 4] = vB.y;
+    linePositions[i * 6 + 5] = vB.z;
+
+    const mid = new THREE.Vector3().addVectors(vA, vB).multiplyScalar(0.5);
+    let nearest = 0;
+    let bestDist = Infinity;
+    for (let a = 0; a < starPositions.length; a++) {
+      const d = mid.distanceToSquared(starPositions[a]);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = a;
+      }
+    }
+    lineAnchors[i] = nearest;
+  }
+
+  const linesGeo = new THREE.BufferGeometry();
+  linesGeo.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
+  linesGeo.setAttribute("color", new THREE.BufferAttribute(lineColors, 3));
+
+  const linesMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 1.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+
+  const faceLines = new THREE.LineSegments(linesGeo, linesMat);
+  scene.add(faceLines);
 
   // --- Shooting Stars Group (for Finale) -----------------------------------
   const shootingStars = [];
@@ -407,9 +502,9 @@ function createThreeScene(container) {
   function spawnShootingStar() {
     if (REDUCED_MOTION) return;
     const start = new THREE.Vector3(
-      (Math.random() - 0.5) * 44,
-      14 + Math.random() * 14,
-      (Math.random() - 0.5) * 20
+      (Math.random() - 0.5) * 38,
+      14 + Math.random() * 12,
+      (Math.random() - 0.5) * 16
     );
     const dir = new THREE.Vector3(
       (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.5),
@@ -445,6 +540,8 @@ function createThreeScene(container) {
     starLayers.forEach((layer) => {
       layer.geo.setDrawRange(0, Math.floor(layer.count / 2));
     });
+    dustGeo.setDrawRange(0, Math.floor(dustCount / 2));
+    dustMat.uniforms.uPixelRatio.value = 1;
   }
 
   return {
@@ -453,9 +550,19 @@ function createThreeScene(container) {
     camera,
     controls,
     starLayers,
+    dustGeo,
+    dustMat,
+    dustPositions,
+    dustBaseBrightness,
+    dustBoosts,
+    dustCount,
     memoryStars,
     starPositions,
-    linesGroup,
+    linesGeo,
+    lineAnchors,
+    lineOpacities,
+    lineTargets,
+    segCount,
     shootingStars,
     spawnShootingStar,
     halveParticles,
@@ -488,7 +595,9 @@ function showWebGLFallback() {
         <p class="fallback-text"></p>
       </div>
     `;
-    card.querySelector(".memory-date").textContent = m.date;
+    const dateEl = card.querySelector(".memory-date");
+    dateEl.textContent = m.date;
+    dateEl.hidden = !m.date || !m.date.trim();
     card.querySelector("h2").textContent = m.title;
     card.querySelector(".fallback-text").textContent = m.text;
     list.appendChild(card);
@@ -537,20 +646,22 @@ function init() {
   // State
   let appPhase = "opening"; // "opening" | "exploring" | "focused" | "finale"
   let activeStarIndex = null;
+  let isUserInteracting = false;
   let idleResumeTimer = null;
+  let swayElapsed = 0;
   let finaleTriggered = false;
   let pulseAllBoost = 0;
+  let finaleGlow = 0;
+  let finaleGlowTarget = 0;
 
-  // Camera tween state
-  const overviewDistance = IS_MOBILE ? 48 : 38;
-  const overviewPos = new THREE.Vector3(0, 1.5, overviewDistance);
+  // Frontal camera overview (scaled to fit 390px portrait with margin)
+  const overviewDistance = IS_MOBILE ? 44 : 32;
+  const overviewPos = new THREE.Vector3(0, 0, overviewDistance);
   const overviewTarget = new THREE.Vector3(0, 0, 0);
   let savedCameraPos = overviewPos.clone();
   let savedTargetPos = overviewTarget.clone();
 
   let tween = null;
-  const lineAnimations = [];
-  const activeLines = [];
 
   function easeInOutCubic(t) {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -579,7 +690,7 @@ function init() {
     };
   }
 
-  // --- Star Appearance & Lines ---------------------------------------------
+  // --- Star Appearance, Lines & Nearby Dust -------------------------------
   function updateProgressUI() {
     progressPill.textContent = `${openedSet.size} of ${MEMORIES.length} opened`;
   }
@@ -596,56 +707,58 @@ function init() {
     });
   }
 
-  function clearLines() {
-    activeLines.forEach((line) => {
-      gfx.linesGroup.remove(line);
-      line.geometry.dispose();
-      line.material.dispose();
-    });
-    activeLines.length = 0;
-    lineAnimations.length = 0;
-  }
-
-  function addGlowingLine(fromIdx, toIdx, animate = true) {
-    const p1 = gfx.starPositions[fromIdx];
-    const p2 = gfx.starPositions[toIdx];
-    const geo = new THREE.BufferGeometry().setFromPoints([
-      p1.clone(),
-      animate ? p1.clone() : p2.clone(),
-    ]);
-    const mat = new THREE.LineBasicMaterial({
-      color: 0xffd275,
-      transparent: true,
-      opacity: 0.55,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const line = new THREE.Line(geo, mat);
-    gfx.linesGroup.add(line);
-    activeLines.push(line);
-
-    if (animate && !REDUCED_MOTION) {
-      lineAnimations.push({ geo, p1, p2, elapsed: 0, duration: 650 });
+  function syncLineTargets() {
+    for (let i = 0; i < gfx.segCount; i++) {
+      gfx.lineTargets[i] = openedSet.has(gfx.lineAnchors[i]) ? 1.0 : 0.0;
     }
   }
 
-  function rebuildLines(animateLatest = false) {
-    clearLines();
-    const sorted = [...openedSet].sort((a, b) => a - b);
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const isLast = animateLatest && i === sorted.length - 2;
-      addGlowingLine(sorted[i], sorted[i + 1], isLast);
+  function boostNearbyDust(anchorIdx) {
+    const anchor = gfx.starPositions[anchorIdx];
+    const radiusSq = 4.2 * 4.2;
+    const alphaAttr = gfx.dustGeo.getAttribute("aAlpha");
+
+    for (let i = 0; i < gfx.dustCount; i++) {
+      const dx = gfx.dustPositions[i * 3] - anchor.x;
+      const dy = gfx.dustPositions[i * 3 + 1] - anchor.y;
+      const dz = gfx.dustPositions[i * 3 + 2] - anchor.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < radiusSq) {
+        const falloff = 1 - Math.sqrt(d2) / 4.2;
+        gfx.dustBoosts[i] = Math.max(gfx.dustBoosts[i], falloff * 0.24);
+        alphaAttr.setX(i, gfx.dustBaseBrightness[i] + gfx.dustBoosts[i]);
+      }
     }
-    if (sorted.length === MEMORIES.length && sorted.length > 2) {
-      addGlowingLine(sorted[sorted.length - 1], sorted[0], animateLatest);
+    alphaAttr.needsUpdate = true;
+  }
+
+  function resetDustAndLines() {
+    gfx.lineOpacities.fill(0);
+    gfx.lineTargets.fill(0);
+    const colAttr = gfx.linesGeo.getAttribute("color");
+    colAttr.array.fill(0);
+    colAttr.needsUpdate = true;
+
+    gfx.dustBoosts.fill(0);
+    const alphaAttr = gfx.dustGeo.getAttribute("aAlpha");
+    for (let i = 0; i < gfx.dustCount; i++) {
+      alphaAttr.setX(i, gfx.dustBaseBrightness[i]);
     }
+    alphaAttr.needsUpdate = true;
+    finaleGlow = 0;
+    finaleGlowTarget = 0;
+    gfx.dustMat.uniforms.uGlobalBoost.value = 0;
   }
 
   // Initialize persisted state
   refreshStarColors();
   updateProgressUI();
-  if (openedSet.size > 1) {
-    rebuildLines(false);
+  syncLineTargets();
+  if (openedSet.size > 0) {
+    for (let i = 0; i < gfx.segCount; i++) {
+      gfx.lineOpacities[i] = gfx.lineTargets[i];
+    }
+    openedSet.forEach((idx) => boostNearbyDust(idx));
   }
 
   // --- Opening Sequence ----------------------------------------------------
@@ -673,7 +786,6 @@ function init() {
     appPhase = "exploring";
     startCameraTween(overviewPos, overviewTarget, 1500, () => {
       gfx.controls.enabled = true;
-      // If all stars were already opened on a previous visit, trigger finale
       if (openedSet.size === MEMORIES.length && !finaleTriggered) {
         triggerFinale();
       }
@@ -689,18 +801,17 @@ function init() {
     muteIconOff.hidden = !muted;
   });
 
-  // --- OrbitControls Auto-Rotate Pause on Interaction ----------------------
+  // --- OrbitControls Sway Pause on Interaction -----------------------------
   gfx.controls.addEventListener("start", () => {
+    isUserInteracting = true;
     if (idleResumeTimer) clearTimeout(idleResumeTimer);
-    gfx.controls.autoRotate = false;
   });
 
   gfx.controls.addEventListener("end", () => {
-    if (REDUCED_MOTION || appPhase !== "exploring") return;
     if (idleResumeTimer) clearTimeout(idleResumeTimer);
     idleResumeTimer = setTimeout(() => {
-      if (appPhase === "exploring") gfx.controls.autoRotate = true;
-    }, 2200);
+      isUserInteracting = false;
+    }, 2000);
   });
 
   // --- Memory Card Open / Close --------------------------------------------
@@ -723,7 +834,6 @@ function init() {
     appPhase = "focused";
     activeStarIndex = index;
     gfx.controls.enabled = false;
-    gfx.controls.autoRotate = false;
 
     const wasAlreadyOpened = openedSet.has(index);
     openedSet.add(index);
@@ -731,23 +841,24 @@ function init() {
     updateProgressUI();
     refreshStarColors();
 
-    if (!wasAlreadyOpened && openedSet.size > 1) {
-      rebuildLines(true);
+    if (!wasAlreadyOpened) {
+      syncLineTargets();
+      boostNearbyDust(index);
     }
 
     audio.playChime(index);
 
-    // Position camera facing the star
+    // Frontal focus position facing the star
     const starPos = gfx.starPositions[index];
-    const outward = starPos.clone().normalize();
-    if (outward.lengthSq() < 0.001) outward.set(0, 0, 1);
-    const focusCamPos = starPos.clone().addScaledVector(outward, 9.5);
-    focusCamPos.z += 3.5;
+    const focusCamPos = starPos.clone().add(
+      new THREE.Vector3(starPos.x * 0.12, starPos.y * 0.08, 11.0)
+    );
 
     const mem = MEMORIES[index];
     cardPhoto.src = mem.photo;
     cardPhoto.alt = mem.title;
     cardDate.textContent = mem.date;
+    cardDate.hidden = !mem.date || !mem.date.trim();
     cardTitle.textContent = mem.title;
     cardText.textContent = mem.text;
 
@@ -780,7 +891,6 @@ function init() {
       } else {
         appPhase = "exploring";
         gfx.controls.enabled = true;
-        if (!REDUCED_MOTION) gfx.controls.autoRotate = true;
       }
     });
   }
@@ -813,7 +923,7 @@ function init() {
     const dx = e.clientX - pointerDownPos.x;
     const dy = e.clientY - pointerDownPos.y;
     pointerDownPos = null;
-    if (Math.hypot(dx, dy) > 10) return; // Dragged, not tapped
+    if (Math.hypot(dx, dy) > 10) return;
 
     const rect = domEl.getBoundingClientRect();
     const tapX = e.clientX - rect.left;
@@ -825,11 +935,10 @@ function init() {
 
     gfx.memoryStars.forEach((sprite, idx) => {
       proj.copy(sprite.position).project(gfx.camera);
-      if (proj.z > 1) return; // Behind camera
+      if (proj.z > 1) return;
       const sx = ((proj.x + 1) * 0.5) * rect.width;
       const sy = ((-proj.y + 1) * 0.5) * rect.height;
       const dist = Math.hypot(tapX - sx, tapY - sy);
-      // 44px minimum diameter => 22px radius (use 28px for comfortable touch)
       if (dist <= 28 && dist < bestDist) {
         bestDist = dist;
         bestIndex = idx;
@@ -847,53 +956,53 @@ function init() {
     finaleTriggered = true;
     appPhase = "finale";
     gfx.controls.enabled = false;
-    gfx.controls.autoRotate = !REDUCED_MOTION;
 
-    // Pulse all stars once + draw full heart
-    pulseAllBoost = 1.0;
-    rebuildLines(true);
+    // Pull camera back to dead-center frontal, brighten lines & dust, pulse once
+    startCameraTween(overviewPos, overviewTarget, 1100, () => {
+      pulseAllBoost = 1.0;
+      finaleGlowTarget = 1.0;
+      gfx.lineTargets.fill(1.0);
 
-    // Launch a few shooting stars
-    if (!REDUCED_MOTION) {
-      for (let i = 0; i < 5; i++) {
-        setTimeout(() => gfx.spawnShootingStar(), i * 480);
+      if (!REDUCED_MOTION) {
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => gfx.spawnShootingStar(), i * 450);
+        }
       }
-    }
 
-    // Build finale card text
-    finaleHeading.textContent = HER_NAME.trim()
-      ? `Happy Birthday, ${HER_NAME.trim()}`
-      : "Happy Birthday";
+      finaleHeading.textContent = HER_NAME.trim()
+        ? `Happy Birthday, ${HER_NAME.trim()}`
+        : "Happy Birthday";
 
-    const rawMsg =
-      FINALE_MESSAGE.trim() ||
-      "Every star in this sky is a moment I treasure with you.\n\nThank you for making every ordinary day feel like magic.\n\nHere's to another year of us.";
-    const paragraphs = rawMsg.split(/\n\s*\n/).filter(Boolean);
+      const rawMsg =
+        FINALE_MESSAGE.trim() ||
+        "Every star in this sky is a moment I treasure with you.\n\nThank you for making every ordinary day feel like magic.\n\nHere's to another year of us.";
+      const paragraphs = rawMsg.split(/\n\s*\n/).filter(Boolean);
 
-    finaleParagraphs.innerHTML = "";
-    replayBtn.classList.remove("is-visible");
+      finaleParagraphs.innerHTML = "";
+      replayBtn.classList.remove("is-visible");
 
-    const pEls = paragraphs.map((text) => {
-      const p = document.createElement("p");
-      p.className = "finale-paragraph";
-      p.textContent = text.trim();
-      finaleParagraphs.appendChild(p);
-      return p;
-    });
-
-    setTimeout(() => {
-      finaleOverlay.hidden = false;
-      requestAnimationFrame(() => finaleOverlay.classList.add("is-visible"));
-
-      const stepMs = REDUCED_MOTION ? 250 : 1500;
-      pEls.forEach((p, idx) => {
-        setTimeout(() => p.classList.add("is-visible"), 400 + idx * stepMs);
+      const pEls = paragraphs.map((text) => {
+        const p = document.createElement("p");
+        p.className = "finale-paragraph";
+        p.textContent = text.trim();
+        finaleParagraphs.appendChild(p);
+        return p;
       });
-      setTimeout(
-        () => replayBtn.classList.add("is-visible"),
-        400 + pEls.length * stepMs
-      );
-    }, 900);
+
+      setTimeout(() => {
+        finaleOverlay.hidden = false;
+        requestAnimationFrame(() => finaleOverlay.classList.add("is-visible"));
+
+        const stepMs = REDUCED_MOTION ? 250 : 1500;
+        pEls.forEach((p, idx) => {
+          setTimeout(() => p.classList.add("is-visible"), 400 + idx * stepMs);
+        });
+        setTimeout(
+          () => replayBtn.classList.add("is-visible"),
+          400 + pEls.length * stepMs
+        );
+      }, 900);
+    });
   }
 
   replayBtn.addEventListener("click", () => {
@@ -901,7 +1010,7 @@ function init() {
     openedSet.clear();
     finaleTriggered = false;
     activeStarIndex = null;
-    clearLines();
+    resetDustAndLines();
     refreshStarColors();
     updateProgressUI();
 
@@ -948,6 +1057,10 @@ function init() {
   });
 
   // --- Main Render Loop ----------------------------------------------------
+  const swaySpherical = new THREE.Spherical();
+  const swayOffset = new THREE.Vector3();
+  const maxSwayRad = 25 * (Math.PI / 180);
+
   function animate(now) {
     requestAnimationFrame(animate);
     if (isPaused) return;
@@ -978,7 +1091,7 @@ function init() {
       gfx.camera.lookAt(0, 0, 0);
     }
 
-    // Camera tweening
+    // Camera tweening vs OrbitControls + ±25° frontal sway
     if (tween) {
       tween.elapsed += dtMs;
       const t = Math.min(tween.elapsed / tween.duration, 1);
@@ -994,6 +1107,15 @@ function init() {
         if (cb) cb();
       }
     } else if (gfx.controls.enabled) {
+      if (appPhase === "exploring" && !isUserInteracting && !REDUCED_MOTION) {
+        swayElapsed += dt;
+        const targetTheta = Math.sin(swayElapsed * 0.32) * maxSwayRad;
+        swayOffset.copy(gfx.camera.position).sub(gfx.controls.target);
+        swaySpherical.setFromVector3(swayOffset);
+        swaySpherical.theta += (targetTheta - swaySpherical.theta) * Math.min(1, dt * 1.4);
+        swayOffset.setFromSpherical(swaySpherical);
+        gfx.camera.position.copy(gfx.controls.target).add(swayOffset);
+      }
       gfx.controls.update();
     }
 
@@ -1006,29 +1128,52 @@ function init() {
 
     // Memory stars gentle pulse + finale pulse
     if (pulseAllBoost > 0) {
-      pulseAllBoost = Math.max(0, pulseAllBoost - dt * 0.8);
+      pulseAllBoost = Math.max(0, pulseAllBoost - dt * 0.75);
     }
     const timeSec = now * 0.001;
     gfx.memoryStars.forEach((sprite, idx) => {
-      const base = idx === activeStarIndex ? 2.65 : openedSet.has(idx) ? 2.1 : 1.75;
+      const base = idx === activeStarIndex ? 2.2 : openedSet.has(idx) ? 1.75 : 1.45;
       const pulse = REDUCED_MOTION
         ? 0
-        : Math.sin(timeSec * 1.9 + sprite.userData.phase) * 0.14;
-      const scale = base + pulse + pulseAllBoost * 1.1;
+        : Math.sin(timeSec * 1.9 + sprite.userData.phase) * 0.12;
+      const scale = base + pulse + pulseAllBoost * 1.05;
       sprite.scale.set(scale, scale, 1);
     });
 
-    // Animate growing constellation lines
-    for (let i = lineAnimations.length - 1; i >= 0; i--) {
-      const anim = lineAnimations[i];
-      anim.elapsed += dtMs;
-      const t = Math.min(anim.elapsed / anim.duration, 1);
-      const posAttr = anim.geo.getAttribute("position");
-      const cur = new THREE.Vector3().lerpVectors(anim.p1, anim.p2, easeInOutCubic(t));
-      posAttr.setXYZ(1, cur.x, cur.y, cur.z);
-      posAttr.needsUpdate = true;
-      if (t >= 1) lineAnimations.splice(i, 1);
+    // Smoothly fade in FACE.lines segments (700ms) & finale glow
+    if (finaleGlow < finaleGlowTarget) {
+      finaleGlow = Math.min(finaleGlowTarget, finaleGlow + dt / 0.9);
+      gfx.dustMat.uniforms.uGlobalBoost.value = finaleGlow;
     }
+
+    let linesDirty = false;
+    const colAttr = gfx.linesGeo.getAttribute("color");
+    const fadeSpeed = REDUCED_MOTION ? 10 : 1 / 0.7; // 700ms fade-in
+    const glowMul = 1.0 + finaleGlow * 0.55;
+
+    for (let i = 0; i < gfx.segCount; i++) {
+      const cur = gfx.lineOpacities[i];
+      const tgt = gfx.lineTargets[i];
+      if (Math.abs(cur - tgt) > 0.001 || finaleGlow > 0) {
+        const next =
+          cur < tgt
+            ? Math.min(tgt, cur + dt * fadeSpeed)
+            : Math.max(tgt, cur - dt * fadeSpeed);
+        gfx.lineOpacities[i] = next;
+        const r = Math.min(1, next * 0.85 * glowMul);
+        const g = Math.min(1, next * 0.78 * glowMul);
+        const b = Math.min(1, next * 0.58 * glowMul);
+        const idx6 = i * 6;
+        colAttr.array[idx6] = r;
+        colAttr.array[idx6 + 1] = g;
+        colAttr.array[idx6 + 2] = b;
+        colAttr.array[idx6 + 3] = r;
+        colAttr.array[idx6 + 4] = g;
+        colAttr.array[idx6 + 5] = b;
+        linesDirty = true;
+      }
+    }
+    if (linesDirty) colAttr.needsUpdate = true;
 
     // Update shooting stars
     for (let i = gfx.shootingStars.length - 1; i >= 0; i--) {
