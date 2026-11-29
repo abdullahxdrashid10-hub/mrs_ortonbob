@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f1c38"/>
+      <stop offset="100%" stop-color="#393466"/>
+    </linearGradient>
+    <radialGradient id="r" cx="50%" cy="45%" r="40%">
+      <stop offset="0%" stop-color="#f4d35e" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#f4d35e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#g)"/>
+  <rect width="800" height="600" fill="url(#r)"/>
+  <circle cx="400" cy="270" r="4" fill="#f4d35e" opacity="0.9"/>
+  <circle cx="260" cy="180" r="2" fill="#ffffff" opacity="0.5"/>
+  <circle cx="560" cy="210" r="2.5" fill="#ffffff" opacity="0.4"/>
+  <circle cx="330" cy="390" r="1.8" fill="#ffffff" opacity="0.4"/>
+  <text x="400" y="330" text-anchor="middle" fill="rgba(255,255,255,0.65)" font-family="Georgia, serif" font-size="24" letter-spacing="3">MEMORY 20</text>
+</svg>
