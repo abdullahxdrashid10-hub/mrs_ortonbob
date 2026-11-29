@@ -87,8 +87,9 @@ function createAudioEngine() {
   function ensureContext() {
     if (!ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-      ctx = new AudioCtx();
+      if (!AudioCtx && !window.__coiAudioCtx) return null;
+      ctx = window.__coiAudioCtx || new AudioCtx();
+      window.__coiAudioCtx = ctx;
       masterGain = ctx.createGain();
       masterGain.gain.value = isMuted ? 0 : 1;
       masterGain.connect(ctx.destination);
@@ -632,11 +633,14 @@ function init() {
 
   const memoryBackdrop = document.getElementById("memory-backdrop");
   const closeCardBtn = document.getElementById("close-card-btn");
+  const cardPhotoBlur = document.getElementById("card-photo-blur");
   const cardPhoto = document.getElementById("card-photo");
   const cardDate = document.getElementById("card-date");
   const cardTitle = document.getElementById("card-title");
   const cardText = document.getElementById("card-text");
   const nextUnopenedBtn = document.getElementById("next-unopened-btn");
+  const lightboxOverlay = document.getElementById("lightbox-overlay");
+  const lightboxImg = document.getElementById("lightbox-img");
 
   const finaleOverlay = document.getElementById("finale-overlay");
   const finaleHeading = document.getElementById("finale-heading");
@@ -855,6 +859,7 @@ function init() {
     );
 
     const mem = MEMORIES[index];
+    cardPhotoBlur.src = mem.photo;
     cardPhoto.src = mem.photo;
     cardPhoto.alt = mem.title;
     cardDate.textContent = mem.date;
@@ -898,6 +903,21 @@ function init() {
   closeCardBtn.addEventListener("click", closeCard);
   memoryBackdrop.addEventListener("click", (e) => {
     if (e.target === memoryBackdrop) closeCard();
+  });
+
+  cardPhoto.addEventListener("click", () => {
+    if (!cardPhoto.src) return;
+    lightboxImg.src = cardPhoto.src;
+    lightboxImg.alt = cardPhoto.alt;
+    lightboxOverlay.hidden = false;
+    requestAnimationFrame(() => lightboxOverlay.classList.add("is-open"));
+  });
+
+  lightboxOverlay.addEventListener("click", () => {
+    lightboxOverlay.classList.remove("is-open");
+    setTimeout(() => {
+      lightboxOverlay.hidden = true;
+    }, 240);
   });
 
   nextUnopenedBtn.addEventListener("click", () => {

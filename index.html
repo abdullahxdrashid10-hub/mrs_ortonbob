@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#05060f" />
   <title>Constellation of Us</title>
   <link
@@ -30,8 +31,56 @@
   <!-- Faint Nebula Backdrop (CSS radial gradient behind/integrated with transparent WebGL) -->
   <div id="nebula-backdrop" aria-hidden="true"></div>
 
+  <!-- Gate Overlay (Countdown -> Midnight Burst -> Riddle) -->
+  <section id="gate-overlay" class="gate-overlay" aria-label="Birthday Gate">
+    <canvas id="gate-canvas" class="gate-canvas" aria-hidden="true"></canvas>
+
+    <div id="gate-countdown" class="gate-panel" hidden>
+      <p class="gate-lead">Something is waiting for you at midnight ♡</p>
+      <div class="gate-timer" aria-label="Countdown to midnight">
+        <div class="gate-unit">
+          <span id="cd-days" class="gate-num">00</span>
+          <span class="gate-label">Days</span>
+        </div>
+        <div class="gate-unit">
+          <span id="cd-hours" class="gate-num">00</span>
+          <span class="gate-label">Hours</span>
+        </div>
+        <div class="gate-unit">
+          <span id="cd-mins" class="gate-num">00</span>
+          <span class="gate-label">Min</span>
+        </div>
+        <div class="gate-unit">
+          <span id="cd-secs" class="gate-num">00</span>
+          <span class="gate-label">Sec</span>
+        </div>
+      </div>
+      <p class="gate-sub">Opens December 1 at 12:00 AM</p>
+    </div>
+
+    <div id="gate-burst" class="gate-burst" hidden></div>
+
+    <div id="gate-riddle" class="gate-panel" hidden>
+      <p id="riddle-text" class="gate-riddle-text"></p>
+      <form id="riddle-form" class="gate-form" autocomplete="off">
+        <input
+          id="riddle-input"
+          class="gate-input"
+          type="text"
+          placeholder="Your answer…"
+          aria-label="Riddle answer"
+          required
+        />
+        <button class="btn btn--primary" type="submit">Open</button>
+      </form>
+      <p id="riddle-feedback" class="gate-feedback" aria-live="polite"></p>
+      <p id="riddle-hint-1" class="gate-hint" hidden></p>
+      <p id="riddle-hint-2" class="gate-hint" hidden></p>
+    </div>
+  </section>
+
   <!-- Opening Cinematic Overlay -->
-  <section id="opening-overlay" class="overlay overlay--opening" aria-label="Introduction">
+  <section id="opening-overlay" class="overlay overlay--opening" aria-label="Introduction" hidden>
     <div class="opening-content">
       <p class="opening-line" data-delay="0">Look up for a moment.</p>
       <p class="opening-line" data-delay="1">Every light here is a memory of us.</p>
@@ -77,7 +126,10 @@
         &times;
       </button>
       <div class="memory-photo-wrap">
-        <img id="card-photo" class="memory-photo" src="" alt="" loading="lazy" />
+        <div class="memory-photo-frame">
+          <img id="card-photo-blur" class="memory-photo-blur" src="" alt="" aria-hidden="true" />
+          <img id="card-photo" class="memory-photo" src="" alt="" loading="lazy" />
+        </div>
       </div>
       <div class="memory-body">
         <p id="card-date" class="memory-date"></p>
@@ -108,6 +160,11 @@
     </div>
   </section>
 
+  <!-- Fullscreen Photo Lightbox -->
+  <div id="lightbox-overlay" class="lightbox-overlay" hidden>
+    <img id="lightbox-img" class="lightbox-img" src="" alt="" />
+  </div>
+
   <!-- Plain 2D WebGL Fallback -->
   <main id="webgl-fallback" class="fallback-page" hidden>
     <header class="fallback-header">
@@ -117,6 +174,6 @@
     <section id="fallback-list" class="fallback-list" aria-label="Memories"></section>
   </main>
 
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./gate.js"></script>
 </body>
 </html>

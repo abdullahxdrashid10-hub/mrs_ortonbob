@@ -274,17 +274,47 @@ body {
 }
 
 .memory-photo-wrap {
+  position: relative;
   width: 100%;
   padding: 12px 12px 0;
 }
 
-.memory-photo {
-  display: block;
+.memory-photo-frame {
+  position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
+  overflow: hidden;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.05);
+}
+
+.memory-photo-blur {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(24px) brightness(0.5);
+  transform: scale(1.2);
+  pointer-events: none;
+}
+
+.memory-photo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 56vh;
+  object-fit: contain; /* never crop */
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: zoom-in;
+}
+
+@media (max-height: 700px) {
+  .memory-photo {
+    max-height: 48vh;
+  }
 }
 
 .memory-body {
@@ -437,8 +467,9 @@ body.is-fallback {
 .fallback-item img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
 }
 
 .fallback-item-body {
@@ -499,8 +530,271 @@ body.is-fallback {
   .memory-card,
   .overlay--finale,
   .finale-paragraph,
-  .finale-replay-btn {
+  .finale-replay-btn,
+  .gate-overlay,
+  .gate-panel,
+  .gate-burst-bloom,
+  .gate-burst-text,
+  .gate-petal,
+  .lightbox-overlay {
     transition-duration: 0.2s !important;
+    animation: none !important;
     transform: none !important;
   }
+}
+
+/* Fullscreen Photo Lightbox */
+.lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 3, 8, 0.94);
+  opacity: 0;
+  transition: opacity 0.24s ease;
+  cursor: zoom-out;
+}
+
+.lightbox-overlay.is-open {
+  opacity: 1;
+}
+
+.lightbox-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+/* Gate (Countdown, Midnight Burst, Riddle) */
+.gate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 42%, rgba(28, 26, 56, 0.72) 0%, #03040a 85%);
+  transition: opacity 0.9s ease;
+}
+
+.gate-overlay.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gate-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gate-panel {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 390px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  opacity: 1;
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.gate-panel.is-hidden-fade {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.gate-lead {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  line-height: 1.4;
+  color: var(--text-main);
+}
+
+.gate-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.gate-timer {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(60px, 1fr));
+  gap: 10px;
+  width: 100%;
+  padding: 14px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(246, 207, 125, 0.25);
+  background: rgba(14, 17, 34, 0.65);
+  box-shadow: 0 0 36px rgba(246, 207, 125, 0.12);
+}
+
+.gate-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.gate-num {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(246, 207, 125, 0.35);
+}
+
+.gate-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Midnight 3s Burst */
+.gate-burst {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gate-burst-bloom {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(246, 207, 125, 0.55) 0%, rgba(246, 207, 125, 0) 70%);
+  opacity: 0;
+  transform: scale(0.4);
+  animation: gate-bloom 3s ease-out forwards;
+}
+
+.gate-burst-text {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 2.3rem;
+  font-weight: 500;
+  color: var(--gold);
+  opacity: 0;
+  transform: scale(0.95);
+  animation: gate-burst-fade 3s ease forwards;
+}
+
+.gate-petal {
+  position: absolute;
+  bottom: -24px;
+  font-size: 1.1rem;
+  color: var(--gold);
+  opacity: 0;
+  animation: gate-rise 2.8s ease-out forwards;
+}
+
+@keyframes gate-bloom {
+  0% { opacity: 0; transform: scale(0.4); }
+  30% { opacity: 1; transform: scale(1.6); }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+
+@keyframes gate-burst-fade {
+  0% { opacity: 0; transform: scale(0.94); }
+  25% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+@keyframes gate-rise {
+  0% { opacity: 0; transform: translateY(0) scale(0.8); }
+  20% { opacity: 0.85; }
+  100% { opacity: 0; transform: translateY(-75vh) scale(1.15); }
+}
+
+/* Riddle Form */
+.gate-riddle-text {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  line-height: 1.45;
+  color: var(--text-main);
+  white-space: pre-line;
+}
+
+.gate-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.gate-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--surface-border);
+  background: rgba(14, 17, 34, 0.78);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.gate-input:focus {
+  border-color: rgba(246, 207, 125, 0.65);
+}
+
+.gate-feedback {
+  min-height: 1.3em;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--gold);
+  opacity: 0.9;
+}
+
+.gate-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.gate-panel.is-shaking {
+  animation: gate-shake 0.42s ease;
+}
+
+.gate-panel.is-glowing {
+  opacity: 0;
+  transform: scale(1.03);
+}
+
+@keyframes gate-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
 }
