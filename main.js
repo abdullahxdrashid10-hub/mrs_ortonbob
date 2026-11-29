@@ -226,32 +226,146 @@ function toSceneVec(x, y, z) {
   );
 }
 
-// Smooth parametric 3D rose surface for the finale GPU morph
-function generateRoseTargets(count) {
+// Smooth 3D Heart + crisp canvas-sampled "I LOVE U" particle targets for finale morph
+function generateHeartILoveUTargets(count) {
   const targets = new Float32Array(count * 3);
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const heartCount = Math.min(340, Math.floor(count * 0.32));
+  const textCount = count - heartCount;
 
-  for (let i = 0; i < count; i++) {
-    const u = (i + 0.5) / count;
-    const theta = i * goldenAngle;
-    const petalWave = 0.72 + 0.28 * Math.sin(theta * 5.0 + u * 4.0);
-    const radius = Math.pow(u, 0.56) * 7.8 * petalWave;
-    const cupHeight = Math.pow(u, 0.9) * 5.2 - 2.6 + Math.cos(theta * 5.0) * 0.45 * u;
-
-    // Tilt rose slightly toward the frontal camera so petals read clearly
-    const x = radius * Math.cos(theta);
-    const yRaw = cupHeight;
-    const zRaw = radius * Math.sin(theta);
-
-    const tilt = 0.52;
-    const y = yRaw * Math.cos(tilt) - zRaw * Math.sin(tilt);
-    const z = yRaw * Math.sin(tilt) + zRaw * Math.cos(tilt);
-
+  // 1. Outer 3D Heart outline
+  for (let i = 0; i < heartCount; i++) {
+    const t = (i / heartCount) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3) * 0.52;
+    const y =
+      (13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t) +
+        2.0) *
+      0.52;
+    const z = Math.sin(t * 3) * 0.9;
     targets[i * 3] = x;
     targets[i * 3 + 1] = y;
     targets[i * 3 + 2] = z;
   }
+
+  // 2. Crisp "I LOVE U" sampled from an offscreen canvas
+  const w = 480;
+  const h = 150;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "700 68px Georgia, serif";
+  ctx.fillText("I LOVE U", w / 2, h / 2);
+
+  const img = ctx.getImageData(0, 0, w, h).data;
+  const pts = [];
+  for (let py = 0; py < h; py += 2) {
+    for (let px = 0; px < w; px += 2) {
+      if (img[(py * w + px) * 4 + 3] > 140) {
+        pts.push([px, py]);
+      }
+    }
+  }
+
+  for (let i = 0; i < textCount; i++) {
+    const idx = heartCount + i;
+    if (pts.length > 0) {
+      const sample = pts[Math.floor((i / textCount) * pts.length)];
+      const x = ((sample[0] / w) - 0.5) * 10.8;
+      const y = (0.5 - sample[1] / h) * 3.5 + 0.4;
+      const z = (Math.random() - 0.5) * 0.35 + 0.6;
+      targets[idx * 3] = x;
+      targets[idx * 3 + 1] = y;
+      targets[idx * 3 + 2] = z;
+    } else {
+      targets[idx * 3] = 0;
+      targets[idx * 3 + 1] = 0;
+      targets[idx * 3 + 2] = 0;
+    }
+  }
+
   return targets;
+}
+
+// Sculpted smooth 3D Rose mesh (24 curved petals with soft velvet + gold rim shader)
+function createSculptedRose() {
+  const group = new THREE.Group();
+  const petalMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    transparent: true,
+    uniforms: {
+      uOpacity: { value: 0.0 },
+    },
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDir = normalize(-mvPos.xyz);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      varying vec3 vViewDir;
+      varying vec2 vUv;
+      uniform float uOpacity;
+      void main() {
+        float fresnel = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 2.1);
+        vec3 deepRose = vec3(0.58, 0.11, 0.24);
+        vec3 softBlush = vec3(0.95, 0.56, 0.66);
+        vec3 goldRim = vec3(0.98, 0.84, 0.54);
+        vec3 col = mix(deepRose, softBlush, smoothstep(0.15, 0.9, vUv.y));
+        col = mix(col, goldRim, fresnel * 0.72);
+        gl_FragColor = vec4(col, uOpacity * 0.92);
+      }
+    `,
+  });
+
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const petalCount = 24;
+
+  for (let i = 0; i < petalCount; i++) {
+    const t = i / (petalCount - 1);
+    const geo = new THREE.PlaneGeometry(1.1 + t * 1.15, 1.45 + t * 1.25, 10, 12);
+    const pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) {
+      const px = pos.getX(v);
+      const py = pos.getY(v);
+      const nx = px / (0.55 + t * 0.58);
+      const ny = (py + (0.72 + t * 0.62)) / (1.45 + t * 1.25);
+      // Cupped petal curvature + outward curl at the tip
+      const cup = Math.pow(nx, 2) * 0.42 + Math.sin(ny * Math.PI) * 0.24;
+      const tipCurl = Math.pow(Math.max(0, ny - 0.55), 2) * 1.1;
+      pos.setZ(v, cup - tipCurl);
+    }
+    geo.translate(0, 0.65 + t * 0.5, 0);
+    geo.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(geo, petalMat);
+    const angle = i * goldenAngle;
+    const radius = 0.18 + t * 0.95;
+    mesh.position.set(Math.cos(angle) * radius, t * 0.25 - 0.2, Math.sin(angle) * radius);
+    mesh.rotation.order = "YXZ";
+    mesh.rotation.y = -angle + Math.PI * 0.5;
+    mesh.rotation.x = 0.28 + t * 0.78;
+    group.add(mesh);
+  }
+
+  // Tilt rose slightly toward frontal camera and position cleanly above/center
+  group.rotation.x = 0.58;
+  group.position.set(0, 4.4, -1.5);
+  group.scale.setScalar(0.001);
+  group.visible = false;
+  return { group, petalMat };
 }
 
 // ============================================================================
@@ -392,7 +506,7 @@ function createThreeScene(container) {
     dustSizes[i] = 1.6 + b * 3.4;
   }
 
-  const dustTargets = generateRoseTargets(dustCount);
+  const dustTargets = generateHeartILoveUTargets(dustCount);
 
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
@@ -637,6 +751,10 @@ function createThreeScene(container) {
   const faceLines = new THREE.LineSegments(linesGeo, linesMat);
   scene.add(faceLines);
 
+  // --- Sculpted 3D Rose (Blooms in Finale) --------------------------------
+  const roseObj = createSculptedRose();
+  scene.add(roseObj.group);
+
   // --- Shooting Stars Group (for Finale) -----------------------------------
   const shootingStars = [];
 
@@ -695,6 +813,7 @@ function createThreeScene(container) {
     dustMat,
     bokehMat,
     linesMat,
+    roseObj,
     dustPositions,
     dustBaseBrightness,
     dustBoosts,
@@ -922,6 +1041,9 @@ function init() {
     gfx.dustMat.uniforms.uMorph.value = 0;
     gfx.dustMat.uniforms.uWaveProgress.value = -1;
     gfx.dustMat.uniforms.uWaveStrength.value = 0;
+    gfx.roseObj.group.visible = false;
+    gfx.roseObj.group.scale.setScalar(0.001);
+    gfx.roseObj.petalMat.uniforms.uOpacity.value = 0;
   }
 
   // Initialize persisted state
@@ -1348,10 +1470,21 @@ function init() {
       gfx.dustMat.uniforms.uWaveStrength.value = waveStrength;
     }
 
-    // Smooth GPU morph from face dust to blooming 3D rose
+    // Smooth GPU morph from face dust to Heart + "I LOVE U" & bloom 3D Rose
     if (roseMorph < roseMorphTarget) {
       roseMorph = Math.min(roseMorphTarget, roseMorph + dt / 2.8);
-      gfx.dustMat.uniforms.uMorph.value = easeInOutCubic(roseMorph);
+      const easedMorph = easeInOutCubic(roseMorph);
+      gfx.dustMat.uniforms.uMorph.value = easedMorph;
+
+      if (!gfx.roseObj.group.visible && easedMorph > 0.02) {
+        gfx.roseObj.group.visible = true;
+      }
+      const roseScale = 0.001 + easedMorph * 1.15;
+      gfx.roseObj.group.scale.setScalar(roseScale);
+      gfx.roseObj.petalMat.uniforms.uOpacity.value = easedMorph;
+    }
+    if (gfx.roseObj.group.visible && !REDUCED_MOTION) {
+      gfx.roseObj.group.rotation.y = Math.sin(timeSec * 0.35) * 0.22;
     }
 
     // Subtle mobile tilt parallax
