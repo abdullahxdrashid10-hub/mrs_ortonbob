@@ -1,134 +1,272 @@
 export const MEMORIES = [
   {
-    date: "Jan 14",
-    title: "The First Coffee",
-    text: "Two hours felt like ten minutes. Neither of us wanted to be the first to check the time.",
-    photo: "./photos/01.svg",
+    "date": "Memory 01",
+    "title": "Moment #1",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.56 AM (1).jpeg"
   },
   {
-    date: "Feb 02",
-    title: "Rainy Walk Home",
-    text: "Sharing one tiny umbrella and laughing at every puddle we failed to dodge.",
-    photo: "./photos/02.svg",
+    "date": "Memory 02",
+    "title": "Moment #2",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.56 AM (2).jpeg"
   },
   {
-    date: "Feb 19",
-    title: "Late Night Tacos",
-    text: "The little corner truck was the only thing open, and it tasted like the best meal in the city.",
-    photo: "./photos/03.svg",
+    "date": "Memory 03",
+    "title": "Moment #3",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.56 AM.jpeg"
   },
   {
-    date: "Mar 08",
-    title: "Bookstore Afternoon",
-    text: "Leaving notes in each other's favorite paperbacks and pretending we were just browsing.",
-    photo: "./photos/04.svg",
+    "date": "Memory 04",
+    "title": "Moment #4",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.57 AM (1).jpeg"
   },
   {
-    date: "Mar 27",
-    title: "Rooftop Sunset",
-    text: "The sky turned copper and violet while the streetlights flickered on below us.",
-    photo: "./photos/05.svg",
+    "date": "Memory 05",
+    "title": "Moment #5",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.57 AM (2).jpeg"
   },
   {
-    date: "Apr 11",
-    title: "Sunday Pancakes",
-    text: "Slightly burnt around the edges, extra berries on top, and music playing from the kitchen.",
-    photo: "./photos/06.svg",
+    "date": "Memory 06",
+    "title": "Moment #6",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.57 AM (3).jpeg"
   },
   {
-    date: "May 03",
-    title: "Botanical Gardens",
-    text: "Getting lost in the glasshouse and finding our favorite quiet bench by the ferns.",
-    photo: "./photos/07.svg",
+    "date": "Memory 07",
+    "title": "Moment #7",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.57 AM.jpeg"
   },
   {
-    date: "May 22",
-    title: "Midnight Drive",
-    text: "Windows down, warm air, and singing along to every track on your playlist.",
-    photo: "./photos/08.svg",
+    "date": "Memory 08",
+    "title": "Moment #8",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.58 AM (1).jpeg"
   },
   {
-    date: "Jun 09",
-    title: "By the Water",
-    text: "Skipping flat stones at dusk until it was too dark to see where they landed.",
-    photo: "./photos/09.svg",
+    "date": "Memory 09",
+    "title": "Moment #9",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.58 AM (2).jpeg"
   },
   {
-    date: "Jun 28",
-    title: "Farmer's Market",
-    text: "Fresh peaches, wildflowers wrapped in brown paper, and iced lattes for the walk back.",
-    photo: "./photos/10.svg",
+    "date": "Memory 10",
+    "title": "Moment #10",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.58 AM (3).jpeg"
   },
   {
-    date: "Jul 15",
-    title: "Fireflies in the Park",
-    text: "Lying on a blanket watching the grass glow and trying to spot the first constellations.",
-    photo: "./photos/11.svg",
+    "date": "Memory 11",
+    "title": "Moment #11",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.58 AM.jpeg"
   },
   {
-    date: "Aug 04",
-    title: "Coastal Detour",
-    text: "We missed the exit and found the prettiest overlook on the whole coast instead.",
-    photo: "./photos/12.svg",
+    "date": "Memory 12",
+    "title": "Moment #12",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.59 AM (1).jpeg"
   },
   {
-    date: "Aug 25",
-    title: "Movie Marathon",
-    text: "Three films in a row, a mountain of blankets, and falling asleep before the final credits.",
-    photo: "./photos/13.svg",
+    "date": "Memory 13",
+    "title": "Moment #13",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.23.59 AM.jpeg"
   },
   {
-    date: "Sep 12",
-    title: "First Crisp Morning",
-    text: "Warm sweaters, cinnamon pastries, and watching the leaves start to turn.",
-    photo: "./photos/14.svg",
+    "date": "Memory 14",
+    "title": "Moment #14",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.22 AM (1).jpeg"
   },
   {
-    date: "Oct 01",
-    title: "Museum Rain Day",
-    text: "Spending an hour in front of one quiet painting while the storm passed outside.",
-    photo: "./photos/15.svg",
+    "date": "Memory 15",
+    "title": "Moment #15",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.22 AM (2).jpeg"
   },
   {
-    date: "Oct 20",
-    title: "Autumn Trail",
-    text: "Crunching through golden leaves and racing to the overlook before the sun dipped.",
-    photo: "./photos/16.svg",
+    "date": "Memory 16",
+    "title": "Moment #16",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.22 AM.jpeg"
   },
   {
-    date: "Nov 07",
-    title: "Homemade Pasta",
-    text: "Flour everywhere—on the counter, on our sleeves, and somehow on the ceiling.",
-    photo: "./photos/17.svg",
+    "date": "Memory 17",
+    "title": "Moment #17",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.23 AM (1).jpeg"
   },
   {
-    date: "Nov 24",
-    title: "String Lights",
-    text: "Hanging warm fairy lights in the living room and deciding they should stay up all year.",
-    photo: "./photos/18.svg",
+    "date": "Memory 18",
+    "title": "Moment #18",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.23 AM (2).jpeg"
   },
   {
-    date: "Dec 10",
-    title: "First Snowfall",
-    text: "Standing outside at midnight just to catch snowflakes on our coats.",
-    photo: "./photos/19.svg",
+    "date": "Memory 19",
+    "title": "Moment #19",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.23 AM.jpeg"
   },
   {
-    date: "Dec 31",
-    title: "New Year's Eve",
-    text: "Counting down together and making a quiet wish for everything still ahead of us.",
-    photo: "./photos/20.svg",
+    "date": "Memory 20",
+    "title": "Moment #20",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.25 AM (1).jpeg"
   },
   {
-    date: "Jan 05",
-    title: "Quiet Morning",
-    text: "Sunlight through the blinds, two mugs on the windowsill, and nowhere we had to be.",
-    photo: "./photos/21.svg",
+    "date": "Memory 21",
+    "title": "Moment #21",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.25 AM.jpeg"
   },
   {
-    date: "Today",
-    title: "Every Day Since",
-    text: "Every small moment with you turns into my favorite memory. Happy Birthday.",
-    photo: "./photos/22.svg",
+    "date": "Memory 22",
+    "title": "Moment #22",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.26 AM (1).jpeg"
   },
+  {
+    "date": "Memory 23",
+    "title": "Moment #23",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.26 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 24",
+    "title": "Moment #24",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.26 AM (3).jpeg"
+  },
+  {
+    "date": "Memory 25",
+    "title": "Moment #25",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.26 AM.jpeg"
+  },
+  {
+    "date": "Memory 26",
+    "title": "Moment #26",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.27 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 27",
+    "title": "Moment #27",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.27 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 28",
+    "title": "Moment #28",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.27 AM (3).jpeg"
+  },
+  {
+    "date": "Memory 29",
+    "title": "Moment #29",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.27 AM.jpeg"
+  },
+  {
+    "date": "Memory 30",
+    "title": "Moment #30",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.28 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 31",
+    "title": "Moment #31",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.28 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 32",
+    "title": "Moment #32",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.28 AM.jpeg"
+  },
+  {
+    "date": "Memory 33",
+    "title": "Moment #33",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.29 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 34",
+    "title": "Moment #34",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.29 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 35",
+    "title": "Moment #35",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.29 AM.jpeg"
+  },
+  {
+    "date": "Memory 36",
+    "title": "Moment #36",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.30 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 37",
+    "title": "Moment #37",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.30 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 38",
+    "title": "Moment #38",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.30 AM.jpeg"
+  },
+  {
+    "date": "Memory 39",
+    "title": "Moment #39",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.31 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 40",
+    "title": "Moment #40",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.31 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 41",
+    "title": "Moment #41",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.31 AM (3).jpeg"
+  },
+  {
+    "date": "Memory 42",
+    "title": "Moment #42",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.31 AM.jpeg"
+  },
+  {
+    "date": "Memory 43",
+    "title": "Moment #43",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.32 AM (1).jpeg"
+  },
+  {
+    "date": "Memory 44",
+    "title": "Moment #44",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.32 AM (2).jpeg"
+  },
+  {
+    "date": "Memory 45",
+    "title": "Moment #45",
+    "text": "One of my favorite moments with you.",
+    "photo": "./photos/WhatsApp Image 2026-11-30 at 2.32.32 AM.jpeg"
+  }
 ];
