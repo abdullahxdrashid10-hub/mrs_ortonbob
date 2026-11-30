@@ -1031,7 +1031,23 @@ function init() {
   const finaleOverlay = document.getElementById("finale-overlay");
   const finaleHeading = document.getElementById("finale-heading");
   const finaleParagraphs = document.getElementById("finale-paragraphs");
+  const dateInviteBtn = document.getElementById("date-invite-btn");
   const replayBtn = document.getElementById("replay-btn");
+
+  const dateBackdrop = document.getElementById("date-backdrop");
+  const closeDateBtn = document.getElementById("close-date-btn");
+  const dateStepAsk = document.getElementById("date-step-ask");
+  const dateStepForm = document.getElementById("date-step-form");
+  const dateStepDone = document.getElementById("date-step-done");
+  const dateYesBtn = document.getElementById("date-yes-btn");
+  const dateNoBtn = document.getElementById("date-no-btn");
+  const dateNoMsg = document.getElementById("date-no-msg");
+  const dateTimeInput = document.getElementById("date-time-input");
+  const datePlacesWrap = document.getElementById("date-places");
+  const dateCustomPlace = document.getElementById("date-custom-place");
+  const dateSummary = document.getElementById("date-summary");
+  const dateCopyBtn = document.getElementById("date-copy-btn");
+  const dateCopyStatus = document.getElementById("date-copy-status");
 
   // State
   let appPhase = "opening"; // "opening" | "exploring" | "focused" | "finale"
@@ -1433,6 +1449,7 @@ function init() {
       const paragraphs = rawMsg.split(/\n\s*\n/).filter(Boolean);
 
       finaleParagraphs.innerHTML = "";
+      dateInviteBtn.classList.remove("is-visible");
       replayBtn.classList.remove("is-visible");
 
       const pEls = paragraphs.map((text) => {
@@ -1452,10 +1469,10 @@ function init() {
         pEls.forEach((p, idx) => {
           setTimeout(() => p.classList.add("is-visible"), 400 + idx * stepMs);
         });
-        setTimeout(
-          () => replayBtn.classList.add("is-visible"),
-          400 + pEls.length * stepMs
-        );
+        setTimeout(() => {
+          dateInviteBtn.classList.add("is-visible");
+          replayBtn.classList.add("is-visible");
+        }, 400 + pEls.length * stepMs);
       }, cardDelay);
     });
   }
@@ -1483,6 +1500,121 @@ function init() {
     openingOverlay.hidden = false;
     openingOverlay.classList.remove("is-fading");
     playOpeningText();
+  });
+
+  // --- Tomorrow's Date Invite Popup (Yes-only + Time & Place Form) ---------
+  let selectedPlace = "Loop";
+  let noDodges = 0;
+  let lastSavedSummary = "";
+  const NO_TAUNTS = [
+    "Nice try — only Yes is allowed ♡",
+    "Oops, that button is shy… try Yes!",
+    "There is no 'No' on your birthday ♡",
+  ];
+
+  function openDatePopup() {
+    noDodges = 0;
+    dateNoBtn.style.transform = "";
+    dateNoBtn.textContent = "No";
+    dateNoMsg.textContent = "";
+    dateStepAsk.hidden = false;
+    dateStepForm.hidden = true;
+    dateStepDone.hidden = true;
+    dateCopyStatus.textContent = "";
+    dateBackdrop.hidden = false;
+    requestAnimationFrame(() => dateBackdrop.classList.add("is-open"));
+  }
+
+  function closeDatePopup() {
+    dateBackdrop.classList.remove("is-open");
+    setTimeout(() => {
+      dateBackdrop.hidden = true;
+    }, 280);
+  }
+
+  function dodgeNoButton(e) {
+    e.preventDefault();
+    noDodges++;
+    dateNoMsg.textContent = NO_TAUNTS[(noDodges - 1) % NO_TAUNTS.length];
+    if (REDUCED_MOTION || noDodges >= 4) {
+      dateNoBtn.textContent = "Yes! ♡";
+      dateNoBtn.style.transform = "";
+      return;
+    }
+    const dx = (Math.random() > 0.5 ? 1 : -1) * (44 + Math.random() * 44);
+    const dy = (Math.random() > 0.5 ? 1 : -1) * (14 + Math.random() * 20);
+    dateNoBtn.style.transform = `translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px)`;
+  }
+
+  function formatTime12h(hhmm) {
+    const [hStr, mStr] = (hhmm || "19:00").split(":");
+    const h = Number(hStr);
+    const suffix = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 || 12;
+    return `${h12}:${mStr || "00"} ${suffix}`;
+  }
+
+  dateInviteBtn.addEventListener("click", openDatePopup);
+  closeDateBtn.addEventListener("click", closeDatePopup);
+  dateBackdrop.addEventListener("click", (e) => {
+    if (e.target === dateBackdrop) closeDatePopup();
+  });
+
+  dateNoBtn.addEventListener("pointerenter", dodgeNoButton);
+  dateNoBtn.addEventListener("click", (e) => {
+    if (dateNoBtn.textContent.includes("Yes")) {
+      dateYesBtn.click();
+    } else {
+      dodgeNoButton(e);
+    }
+  });
+
+  dateYesBtn.addEventListener("click", () => {
+    audio.playMilestoneChord();
+    dateStepAsk.hidden = true;
+    dateStepForm.hidden = false;
+  });
+
+  datePlacesWrap.addEventListener("click", (e) => {
+    const btn = e.target.closest(".place-chip");
+    if (!btn) return;
+    datePlacesWrap.querySelectorAll(".place-chip").forEach((el) => {
+      el.classList.remove("is-selected");
+    });
+    btn.classList.add("is-selected");
+    selectedPlace = btn.dataset.place || btn.textContent.trim();
+  });
+
+  dateStepForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const timeText = formatTime12h(dateTimeInput.value);
+    const custom = dateCustomPlace.value.trim();
+    const whereText = custom ? `${selectedPlace} (or ${custom})` : selectedPlace;
+    lastSavedSummary = `Tomorrow at ${timeText} — ${whereText} ♡`;
+
+    try {
+      localStorage.setItem(
+        "coi_date_v1",
+        JSON.stringify({ time: dateTimeInput.value, place: selectedPlace, custom })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+
+    dateSummary.textContent = lastSavedSummary;
+    dateStepForm.hidden = true;
+    dateStepDone.hidden = false;
+    audio.playMilestoneChord();
+  });
+
+  dateCopyBtn.addEventListener("click", async () => {
+    const msg = `Yes to tomorrow's date! ${lastSavedSummary}`;
+    try {
+      await navigator.clipboard.writeText(msg);
+      dateCopyStatus.textContent = "Copied! Paste it to me ♡";
+    } catch {
+      dateCopyStatus.textContent = msg;
+    }
   });
 
   // --- Resize Handling -----------------------------------------------------

@@ -175,11 +175,98 @@
           title="Our Soundtrack on Spotify"
         ></iframe>
       </div>
-      <button id="replay-btn" class="btn btn--primary finale-replay-btn" type="button">
-        Replay
-      </button>
+      <div class="finale-actions">
+        <button id="date-invite-btn" class="btn btn--primary finale-replay-btn" type="button">
+          One last question ♡
+        </button>
+        <button id="replay-btn" class="btn btn--secondary finale-replay-btn" type="button">
+          Replay
+        </button>
+      </div>
     </div>
   </section>
+
+  <!-- Tomorrow's Date Invite Popup -->
+  <div id="date-backdrop" class="memory-backdrop date-backdrop" hidden>
+    <article
+      id="date-card"
+      class="memory-card date-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="date-heading"
+    >
+      <button
+        id="close-date-btn"
+        class="icon-btn close-card-btn"
+        type="button"
+        aria-label="Close"
+      >
+        &times;
+      </button>
+
+      <!-- Step 1: Yes / No (Only Yes!) -->
+      <div id="date-step-ask" class="date-step">
+        <p class="memory-date">Tomorrow</p>
+        <h2 id="date-heading" class="memory-title">Will you go on a date with me tomorrow? ♡</h2>
+        <p id="date-no-msg" class="date-no-msg" aria-live="polite"></p>
+        <div class="date-yn-wrap">
+          <button id="date-yes-btn" class="btn btn--primary" type="button">Yes! ♡</button>
+          <button id="date-no-btn" class="btn btn--secondary date-no-btn" type="button">No</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Time & Place Form -->
+      <form id="date-step-form" class="date-step" hidden>
+        <p class="memory-date">Yay! ♡</p>
+        <h2 class="memory-title">Pick our plan for tomorrow</h2>
+
+        <label class="date-field-label" for="date-time-input">What time works for you?</label>
+        <input
+          id="date-time-input"
+          class="gate-input date-time-input"
+          type="time"
+          value="19:00"
+          required
+        />
+
+        <span class="date-field-label">Where should we go?</span>
+        <div id="date-places" class="date-places" role="radiogroup" aria-label="Date location">
+          <button type="button" class="place-chip is-selected" data-place="Loop">Loop</button>
+          <button type="button" class="place-chip" data-place="Kremsi">Kremsi</button>
+          <button type="button" class="place-chip" data-place="Drop">Drop</button>
+          <button type="button" class="place-chip" data-place="Melbew">Melbew</button>
+          <button type="button" class="place-chip" data-place="McDonald's">McDonald's</button>
+          <button type="button" class="place-chip" data-place="Spar">Spar</button>
+          <button type="button" class="place-chip" data-place="Eat out somewhere else">Eat out</button>
+        </div>
+
+        <label class="date-field-label" for="date-custom-place">
+          Any particular place in mind?
+        </label>
+        <input
+          id="date-custom-place"
+          class="gate-input"
+          type="text"
+          placeholder="Optional — type a spot you're craving…"
+        />
+
+        <button class="btn btn--primary date-submit-btn" type="submit">
+          Lock in our date ♡
+        </button>
+      </form>
+
+      <!-- Step 3: Confirmation -->
+      <div id="date-step-done" class="date-step" hidden>
+        <p class="memory-date">It's a date! ♡</p>
+        <h2 class="memory-title">Can't wait to see you tomorrow</h2>
+        <p id="date-summary" class="memory-text date-summary"></p>
+        <button id="date-copy-btn" class="btn btn--primary" type="button">
+          Copy answer to send me ♡
+        </button>
+        <p id="date-copy-status" class="gate-feedback" aria-live="polite"></p>
+      </div>
+    </article>
+  </div>
 
   <!-- Fullscreen Photo Lightbox -->
   <div id="lightbox-overlay" class="lightbox-overlay" hidden>
