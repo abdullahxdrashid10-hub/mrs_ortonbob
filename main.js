@@ -1585,7 +1585,7 @@ function init() {
     selectedPlace = btn.dataset.place || btn.textContent.trim();
   });
 
-  dateStepForm.addEventListener("submit", (e) => {
+  dateStepForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const timeText = formatTime12h(dateTimeInput.value);
     const custom = dateCustomPlace.value.trim();
@@ -1605,6 +1605,24 @@ function init() {
     dateStepForm.hidden = true;
     dateStepDone.hidden = false;
     audio.playMilestoneChord();
+
+    try {
+      const res = await fetch("./api/date", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          time: timeText,
+          place: selectedPlace,
+          custom,
+          summary: `Zuha said YES to tomorrow's date!\n\nTime: ${timeText}\nPlace: ${whereText}`,
+        }),
+      });
+      if (res.ok) {
+        dateCopyStatus.textContent = "Sent to him! ♡";
+      }
+    } catch {
+      // Local static preview or non-serverless host: fallback copy button remains
+    }
   });
 
   dateCopyBtn.addEventListener("click", async () => {
