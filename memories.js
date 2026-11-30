@@ -201,7 +201,7 @@ export const MEMORIES = [
   },
   {
     "date": "",
-    "title": "The Necklace"
+    "title": "The Necklace",
     "text": "nd yet this pic remains inee of my favss, where yuhh woree the gift i gave yuhhh, i stilll keeep it safe thoo justt sooo ykkkkkkk ",
     "photo": "photos/R6VdIeRRIc.jpg"
   },
