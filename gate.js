@@ -252,16 +252,6 @@ async function initGate() {
     import("./main.js");
   }
 
-  // Already unlocked and past launch time -> skip countdown & riddle
-  if (trustedNow() >= LAUNCH_MS && isUnlocked()) {
-    if (canvasCtrl) canvasCtrl.stop();
-    clearInterval(resyncTimer);
-    gateOverlay.hidden = true;
-    openingOverlay.hidden = false;
-    import("./main.js");
-    return;
-  }
-
   canvasCtrl = startTwinkleCanvas(gateCanvas);
 
   function showRiddle() {
@@ -274,7 +264,7 @@ async function initGate() {
     riddleInput.focus();
   }
 
-  function playMidnightBurst() {
+  function playMidnightBurst(onDone = showRiddle) {
     countdownPanel.hidden = true;
     burstPanel.hidden = false;
     if (canvasCtrl) canvasCtrl.launchFireworks();
@@ -293,10 +283,10 @@ async function initGate() {
         burstPanel.appendChild(span);
       });
     }
-    setTimeout(showRiddle, REDUCED_MOTION ? 600 : 3000);
+    setTimeout(onDone, REDUCED_MOTION ? 600 : 3000);
   }
 
-  // Countdown vs straight to riddle
+  // Countdown vs fireworks burst -> riddle (or straight to opening if unlocked)
   if (trustedNow() < LAUNCH_MS) {
     countdownPanel.hidden = false;
     const pad2 = (n) => String(n).padStart(2, "0");
@@ -316,14 +306,14 @@ async function initGate() {
 
       if (remaining <= 0) {
         clearInterval(cdTimer);
-        playMidnightBurst();
+        playMidnightBurst(isUnlocked() ? enterMainApp : showRiddle);
       }
     };
 
     tick();
     const cdTimer = setInterval(tick, 250);
   } else {
-    showRiddle();
+    playMidnightBurst(isUnlocked() ? enterMainApp : showRiddle);
   }
 
   // Riddle submission
