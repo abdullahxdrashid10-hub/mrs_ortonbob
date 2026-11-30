@@ -113,6 +113,49 @@ function startTwinkleCanvas(canvas) {
     speed: 0.6 + Math.random() * 1.4,
   }));
 
+  const sparks = [];
+  const palette = [
+    [246, 207, 125], // warm gold
+    [255, 183, 197], // blush rose
+    [255, 240, 214], // starlight cream
+    [199, 224, 255], // soft blue-white
+  ];
+
+  function spawnFirework(cx, cy) {
+    if (REDUCED_MOTION) return;
+    const color = palette[Math.floor(Math.random() * palette.length)];
+    const sparkCount = IS_MOBILE ? 36 : 56;
+    for (let i = 0; i < sparkCount; i++) {
+      const angle = (i / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+      const speed = 1.4 + Math.random() * 3.8;
+      sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 1.1 + Math.random() * 1.6,
+        alpha: 1,
+        decay: 0.013 + Math.random() * 0.012,
+        color,
+      });
+    }
+  }
+
+  function launchFireworks() {
+    if (REDUCED_MOTION) return;
+    const bursts = [
+      { delay: 0, x: 0.5, y: 0.34 },
+      { delay: 380, x: 0.25, y: 0.28 },
+      { delay: 720, x: 0.76, y: 0.3 },
+      { delay: 1180, x: 0.36, y: 0.42 },
+      { delay: 1560, x: 0.66, y: 0.25 },
+      { delay: 2050, x: 0.5, y: 0.32 },
+    ];
+    bursts.forEach((b) => {
+      setTimeout(() => spawnFirework(b.x * width, b.y * height), b.delay);
+    });
+  }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     width = window.innerWidth;
@@ -138,6 +181,24 @@ function startTwinkleCanvas(canvas) {
       ctx.arc(s.x * width, s.y * height, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vx *= 0.975;
+      p.vy = p.vy * 0.975 + 0.045;
+      p.alpha -= p.decay;
+      if (p.alpha <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, ${p.alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     if (!REDUCED_MOTION) {
       rafId = requestAnimationFrame(draw);
     }
@@ -145,9 +206,12 @@ function startTwinkleCanvas(canvas) {
 
   rafId = requestAnimationFrame(draw);
 
-  return () => {
-    window.removeEventListener("resize", resize);
-    if (rafId !== null) cancelAnimationFrame(rafId);
+  return {
+    stop: () => {
+      window.removeEventListener("resize", resize);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    },
+    launchFireworks,
   };
 }
 
@@ -175,11 +239,11 @@ async function initGate() {
   await syncTrustedTime();
   const resyncTimer = setInterval(syncTrustedTime, 5 * 60 * 1000);
 
-  let stopCanvas = null;
+  let canvasCtrl = null;
 
   function enterMainApp() {
     clearInterval(resyncTimer);
-    if (stopCanvas) stopCanvas();
+    if (canvasCtrl) canvasCtrl.stop();
     gateOverlay.classList.add("is-leaving");
     openingOverlay.hidden = false;
     setTimeout(() => {
@@ -190,7 +254,7 @@ async function initGate() {
 
   // Already unlocked and past launch time -> skip countdown & riddle
   if (trustedNow() >= LAUNCH_MS && isUnlocked()) {
-    if (stopCanvas) stopCanvas();
+    if (canvasCtrl) canvasCtrl.stop();
     clearInterval(resyncTimer);
     gateOverlay.hidden = true;
     openingOverlay.hidden = false;
@@ -198,7 +262,7 @@ async function initGate() {
     return;
   }
 
-  stopCanvas = startTwinkleCanvas(gateCanvas);
+  canvasCtrl = startTwinkleCanvas(gateCanvas);
 
   function showRiddle() {
     countdownPanel.hidden = true;
@@ -213,6 +277,7 @@ async function initGate() {
   function playMidnightBurst() {
     countdownPanel.hidden = true;
     burstPanel.hidden = false;
+    if (canvasCtrl) canvasCtrl.launchFireworks();
     burstPanel.innerHTML = `
       <div class="gate-burst-bloom"></div>
       <p class="gate-burst-text">Happy Birthday</p>
